@@ -1,6 +1,6 @@
 # Plan
 
-**Status:** Phase 0 code done (builds pass for Chrome & Firefox MV3); in-browser shortcut check pending. Rules, matcher & collector drafted (untested on live sites).
+**Status:** Phase 0 verified in Chrome (panel opens & connects via toolbar icon & shortcut). Firefox check pending. Rules, matcher & collector drafted (untested on live sites).
 
 ## Done
 - [x] Product brief & locked decisions (see CLAUDE.md)
@@ -12,8 +12,8 @@
 ## Phase 0: Setup (S)
 - [x] Init WXT project (TypeScript, vanilla side panel) in this folder, keeping `core/` & `utils/`
 - [x] Entrypoints: `background.ts`, `content.ts`, `sidepanel/`
-- [x] `Alt+Shift+D` opens the side panel & activates the content script (code; needs in-browser check)
-- [ ] Verify builds load in Chrome & Firefox
+- [x] `Alt+Shift+D` opens the side panel & activates the content script (verified in Chrome)
+- [ ] Verify builds load in Chrome & Firefox (Chrome ✓, Firefox pending)
 - **Done when:** an empty panel opens in both browsers via the shortcut
 
 ## Phase 1: Stack tab (S)

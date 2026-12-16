@@ -6,16 +6,12 @@ type SidebarAction = { toggle(): Promise<void> };
 const sidebarAction = (browser as unknown as { sidebarAction?: SidebarAction }).sidebarAction;
 
 export default defineBackground(() => {
-  // Chromium: toolbar button opens the side panel.
-  if (!import.meta.env.FIREFOX) {
-    void browser.sidePanel.setPanelBehavior({ openPanelOnActionClick: true });
-  } else {
-    // Firefox: toolbar button toggles the sidebar.
-    browser.action.onClicked.addListener((tab) => {
-      void sidebarAction?.toggle();
-      if (tab.id !== undefined) void activate(tab.id);
-    });
-  }
+  // Toolbar button: open the panel & connect to the page (the click grants activeTab).
+  browser.action.onClicked.addListener((tab) => {
+    if (import.meta.env.FIREFOX) void sidebarAction?.toggle();
+    else void browser.sidePanel.open({ windowId: tab.windowId });
+    if (tab.id !== undefined) void activate(tab.id);
+  });
 
   browser.commands.onCommand.addListener((command, tab) => {
     if (command !== 'toggle-panel') return;
