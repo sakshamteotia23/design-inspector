@@ -1,0 +1,71 @@
+# Plan
+
+**Status:** Phase 0 code done (builds pass for Chrome & Firefox MV3); in-browser shortcut check pending. Rules, matcher & collector drafted (untested on live sites).
+
+## Done
+- [x] Product brief & locked decisions (see CLAUDE.md)
+- [x] Architecture chosen: content script + side panel, pure logic in `core/`
+- [x] `core/stack-rules.json`: 47 designer-focused detection rules (validated: JSON, regexes, references)
+- [x] `core/detect.ts`: pure matcher with confidence scores, `implies` & `requires` (passes `tsc --strict`)
+- [x] `utils/collect.ts`: page signal collector + MAIN-world `checkGlobals` (passes `tsc --strict`)
+
+## Phase 0: Setup (S)
+- [x] Init WXT project (TypeScript, vanilla side panel) in this folder, keeping `core/` & `utils/`
+- [x] Entrypoints: `background.ts`, `content.ts`, `sidepanel/`
+- [x] `Alt+Shift+D` opens the side panel & activates the content script (code; needs in-browser check)
+- [ ] Verify builds load in Chrome & Firefox
+- **Done when:** an empty panel opens in both browsers via the shortcut
+
+## Phase 1: Stack tab (S)
+- [ ] Wire `collect.ts` + MAIN-world `checkGlobals` + `detect.ts` into a "Stack" tab
+- [ ] Show results grouped by category, with confidence & evidence
+- [ ] Run on the test sites below; tune weights; fix false positives & misses
+- **Done when:** detection on all test sites matches manual verification
+
+## Phase 2: Inspector (M)
+- [ ] Shadow-root overlay; hover box model (margin, border, padding, size)
+- [ ] Measure distance between 2 elements
+- [ ] Typography: family, weight, size, line-height, letter-spacing
+- [ ] Colour: eyedropper + text/background contrast ratio
+- [ ] Shortcuts `I M T C L`, `Esc` exits
+- **Done when:** it replaces WhatFont & the ruler extension in daily use
+
+## Phase 3: Token Extractor (L)
+- [ ] Collect computed styles of visible elements; read existing CSS custom properties first
+- [ ] Clustering in a Web Worker (`core/`): colours (merge near-duplicates, group by role), spacing base unit & scale, type ramp, radius, shadows, breakpoints
+- [ ] Review panel: tokens with usage counts & editable names
+- [ ] Export: W3C Design Tokens JSON, CSS variables, Tailwind config
+- **Done when:** extracted tokens for a known system (e.g. getbootstrap.com) match its real values
+
+## Phase 4: Summary, audit & copy (M)
+- [ ] Page summary: every font, colour & spacing value with counts
+- [ ] Off-scale audit against the inferred scale
+- [ ] Copy element as CSS or Tailwind; layout (flex/grid) & icon tools
+- **Done when:** an engineer uses it in a design QA review
+
+## Phase 5: Team rollout (S)
+- [ ] Distribute unpacked/self-hosted; collect feedback for 2 weeks
+- [ ] Success metrics: replaces ≥3 extensions; any value in ≤2 keystrokes
+
+## Later
+- v2: Figma variables plugin (reuses `core/`), full-stack detection, optional multi-page CLI
+- v3: store releases, licence choice (MIT vs GPL), Safari if demanded
+
+## Test sites (verify expected stack by hand before tuning)
+| Site | Expected |
+|---|---|
+| framer.com | Framer |
+| webflow.com | Webflow |
+| ui.shadcn.com | shadcn/ui, Tailwind, Radix |
+| tailwindcss.com | Tailwind |
+| mui.com | MUI, Emotion |
+| getbootstrap.com | Bootstrap |
+| mantine.dev | Mantine |
+| ant.design | Ant Design |
+| wordpress.org | WordPress |
+| gsap.com | GSAP |
+| lucide.dev | Lucide |
+
+## Open decisions
+- Extension name
+- Licence for public release

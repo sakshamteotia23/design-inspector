@@ -1,0 +1,358 @@
+{
+  "version": "0.1.0",
+  "notes": "Designer-focused stack rules. Signal weights are estimates (0-1); confidence = 1 - product(1 - weight) of matched signals. 'global' signals must be checked in the page's MAIN world.",
+  "signalTypes": {
+    "meta": "regex against <meta name=X> content",
+    "selector": "CSS selector matches at least one element",
+    "resource": "regex against any loaded resource URL (scripts, stylesheets, fonts, images via performance entries + DOM src/href)",
+    "sameOriginFont": "font file (.woff/.woff2/.ttf/.otf) loaded from the page's own origin",
+    "classPrefix": "at least `min` class tokens start with prefix",
+    "classPattern": "at least `min` class tokens match regex",
+    "cssVar": "custom property is non-empty on :root or body",
+    "global": "dotted path exists on window (MAIN world)"
+  },
+  "categories": {
+    "site-builder": "Site builders & CMS",
+    "ui-library": "UI & component libraries",
+    "styling": "Styling approach",
+    "icons": "Icon sets",
+    "fonts": "Font sources",
+    "motion": "Motion, scroll & 3D",
+    "components": "Common UI components"
+  },
+  "rules": [
+    {
+      "id": "framer", "name": "Framer", "category": "site-builder",
+      "why": "Built visually; layout & interactions can be rebuilt in Framer directly",
+      "signals": [
+        { "type": "meta", "name": "generator", "pattern": "^Framer", "weight": 0.95 },
+        { "type": "resource", "pattern": "framerusercontent\\.com", "weight": 0.9 },
+        { "type": "selector", "value": "[data-framer-name]", "weight": 0.9 }
+      ]
+    },
+    {
+      "id": "webflow", "name": "Webflow", "category": "site-builder",
+      "why": "Built visually; classes map to Webflow's class system",
+      "signals": [
+        { "type": "meta", "name": "generator", "pattern": "^Webflow", "weight": 0.95 },
+        { "type": "selector", "value": "html[data-wf-site]", "weight": 0.95 },
+        { "type": "resource", "pattern": "website-files\\.com", "weight": 0.85 }
+      ]
+    },
+    {
+      "id": "wordpress", "name": "WordPress", "category": "site-builder",
+      "why": "Theme-driven; design limits come from the theme or page builder",
+      "signals": [
+        { "type": "meta", "name": "generator", "pattern": "^WordPress", "weight": 0.95 },
+        { "type": "resource", "pattern": "/wp-(content|includes)/", "weight": 0.9 }
+      ]
+    },
+    {
+      "id": "elementor", "name": "Elementor", "category": "site-builder", "implies": ["wordpress"],
+      "why": "WordPress page builder; sections & widgets are Elementor blocks",
+      "signals": [
+        { "type": "selector", "value": ".elementor", "weight": 0.85 },
+        { "type": "resource", "pattern": "/plugins/elementor/", "weight": 0.95 }
+      ]
+    },
+    {
+      "id": "squarespace", "name": "Squarespace", "category": "site-builder",
+      "why": "Template-based; layouts come from Squarespace sections",
+      "signals": [
+        { "type": "resource", "pattern": "squarespace(-cdn)?\\.com", "weight": 0.9 },
+        { "type": "global", "path": "Static.SQUARESPACE_CONTEXT", "weight": 0.95 }
+      ]
+    },
+    {
+      "id": "wix", "name": "Wix", "category": "site-builder",
+      "why": "Built visually in Wix or Wix Studio",
+      "signals": [
+        { "type": "meta", "name": "generator", "pattern": "Wix\\.com", "weight": 0.95 },
+        { "type": "resource", "pattern": "(wixstatic|parastorage)\\.com", "weight": 0.9 }
+      ]
+    },
+    {
+      "id": "shopify", "name": "Shopify", "category": "site-builder",
+      "why": "Theme-based storefront; sections come from the Shopify theme",
+      "signals": [
+        { "type": "resource", "pattern": "cdn\\.shopify\\.com", "weight": 0.9 },
+        { "type": "global", "path": "Shopify", "weight": 0.9 }
+      ]
+    },
+    {
+      "id": "ghost", "name": "Ghost", "category": "site-builder",
+      "why": "Publishing CMS; typography & layout come from the Ghost theme",
+      "signals": [
+        { "type": "meta", "name": "generator", "pattern": "^Ghost", "weight": 0.95 }
+      ]
+    },
+
+    {
+      "id": "tailwind", "name": "Tailwind CSS", "category": "ui-library",
+      "why": "Utility classes expose the spacing, colour & type scale directly",
+      "signals": [
+        { "type": "cssVar", "name": "--tw-ring-offset-width", "weight": 0.9 },
+        { "type": "classPattern", "pattern": "^(sm|md|lg|xl|2xl|hover|focus|dark):", "min": 5, "weight": 0.8 },
+        { "type": "classPattern", "pattern": "^-?(p|px|py|pt|pb|pl|pr|m|mx|my|mt|mb|gap|space-[xy])-(\\d+(\\.5)?|\\[.+\\])$", "min": 10, "weight": 0.7 }
+      ]
+    },
+    {
+      "id": "shadcn", "name": "shadcn/ui", "category": "ui-library", "implies": ["tailwind", "radix"],
+      "why": "Copy-paste components on Radix + Tailwind; tokens live in CSS variables",
+      "requires": ["tailwind"],
+      "signals": [
+        { "type": "cssVar", "name": "--muted-foreground", "weight": 0.6 },
+        { "type": "cssVar", "name": "--radius", "weight": 0.4 },
+        { "type": "selector", "value": "[data-slot='button'], [data-slot='card'], [data-slot='input']", "weight": 0.7 }
+      ]
+    },
+    {
+      "id": "radix", "name": "Radix UI", "category": "ui-library",
+      "why": "Unstyled accessible primitives; visual style is custom",
+      "signals": [
+        { "type": "selector", "value": "[data-radix-collection-item], [data-radix-popper-content-wrapper], [id^='radix-']", "weight": 0.9 }
+      ]
+    },
+    {
+      "id": "headlessui", "name": "Headless UI", "category": "ui-library",
+      "why": "Unstyled primitives, usually paired with Tailwind",
+      "signals": [
+        { "type": "selector", "value": "[id^='headlessui-']", "weight": 0.9 }
+      ]
+    },
+    {
+      "id": "mui", "name": "Material UI (MUI)", "category": "ui-library",
+      "why": "Material-based components; theme sets palette, type & spacing",
+      "signals": [
+        { "type": "classPrefix", "prefix": "Mui", "min": 3, "weight": 0.95 }
+      ]
+    },
+    {
+      "id": "chakra", "name": "Chakra UI", "category": "ui-library",
+      "why": "Themed components; tokens exposed as --chakra-* variables",
+      "signals": [
+        { "type": "classPrefix", "prefix": "chakra-", "min": 3, "weight": 0.9 }
+      ]
+    },
+    {
+      "id": "mantine", "name": "Mantine", "category": "ui-library",
+      "why": "Themed components; tokens exposed as --mantine-* variables",
+      "signals": [
+        { "type": "selector", "value": "html[data-mantine-color-scheme]", "weight": 0.9 },
+        { "type": "classPrefix", "prefix": "mantine-", "min": 3, "weight": 0.85 }
+      ]
+    },
+    {
+      "id": "antd", "name": "Ant Design", "category": "ui-library",
+      "why": "Enterprise component system with its own token set",
+      "signals": [
+        { "type": "classPrefix", "prefix": "ant-", "min": 5, "weight": 0.85 }
+      ]
+    },
+    {
+      "id": "bootstrap", "name": "Bootstrap", "category": "ui-library",
+      "why": "12-column grid & preset components; tokens as --bs-* variables (v5)",
+      "signals": [
+        { "type": "cssVar", "name": "--bs-body-font-family", "weight": 0.9 },
+        { "type": "classPattern", "pattern": "^col-(sm|md|lg|xl|xxl)-\\d+$", "min": 3, "weight": 0.7 }
+      ]
+    },
+    {
+      "id": "daisyui", "name": "daisyUI", "category": "ui-library", "requires": ["tailwind"],
+      "why": "Tailwind component layer with themed colour tokens",
+      "signals": [
+        { "type": "cssVar", "name": "--color-base-100", "weight": 0.6 },
+        { "type": "cssVar", "name": "--b1", "weight": 0.6 }
+      ]
+    },
+
+    {
+      "id": "styled-components", "name": "styled-components", "category": "styling",
+      "why": "Styles live in JS; class names are hashed, so inspect computed values",
+      "signals": [
+        { "type": "selector", "value": "style[data-styled]", "weight": 0.95 },
+        { "type": "classPrefix", "prefix": "sc-", "min": 3, "weight": 0.7 }
+      ]
+    },
+    {
+      "id": "emotion", "name": "Emotion", "category": "styling",
+      "why": "Styles live in JS; class names are hashed, so inspect computed values",
+      "signals": [
+        { "type": "selector", "value": "style[data-emotion]", "weight": 0.95 }
+      ]
+    },
+
+    {
+      "id": "lucide", "name": "Lucide", "category": "icons",
+      "why": "Open-source 24 px stroke icon set",
+      "signals": [ { "type": "selector", "value": "svg.lucide", "weight": 0.95 } ]
+    },
+    {
+      "id": "heroicons", "name": "Heroicons", "category": "icons",
+      "why": "Tailwind team's icon set (outline, solid, mini)",
+      "signals": [ { "type": "selector", "value": "svg[data-slot='icon']", "weight": 0.6 } ]
+    },
+    {
+      "id": "fontawesome", "name": "Font Awesome", "category": "icons",
+      "why": "Large icon font/SVG set; Pro styles may be licensed",
+      "signals": [
+        { "type": "selector", "value": "svg.svg-inline--fa, i.fa, i.fas, i.far, i.fab, i.fa-solid, i.fa-regular", "weight": 0.9 },
+        { "type": "resource", "pattern": "kit\\.fontawesome\\.com|font-?awesome", "weight": 0.9 }
+      ]
+    },
+    {
+      "id": "material-symbols", "name": "Material Symbols", "category": "icons",
+      "why": "Variable icon font (weight, fill, grade, optical size)",
+      "signals": [
+        { "type": "selector", "value": ".material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp", "weight": 0.95 },
+        { "type": "resource", "pattern": "Material\\+Symbols", "weight": 0.9 }
+      ]
+    },
+    {
+      "id": "material-icons", "name": "Material Icons (legacy)", "category": "icons",
+      "why": "Older static Material icon font",
+      "signals": [
+        { "type": "selector", "value": ".material-icons, .material-icons-outlined", "weight": 0.9 },
+        { "type": "resource", "pattern": "Material\\+Icons", "weight": 0.9 }
+      ]
+    },
+    {
+      "id": "phosphor", "name": "Phosphor", "category": "icons",
+      "why": "Icon set with 6 weights",
+      "signals": [ { "type": "selector", "value": "i.ph, i.ph-bold, i.ph-fill, i.ph-light, i.ph-thin, i.ph-duotone", "weight": 0.85 } ]
+    },
+    {
+      "id": "tabler", "name": "Tabler Icons", "category": "icons",
+      "why": "Open-source 24 px stroke icon set",
+      "signals": [ { "type": "selector", "value": "svg.icon-tabler, i.ti", "weight": 0.9 } ]
+    },
+    {
+      "id": "feather", "name": "Feather", "category": "icons",
+      "why": "Minimal stroke icon set (Lucide's predecessor)",
+      "signals": [ { "type": "selector", "value": "svg.feather", "weight": 0.9 } ]
+    },
+    {
+      "id": "bootstrap-icons", "name": "Bootstrap Icons", "category": "icons",
+      "why": "Icon font/SVG set from the Bootstrap team",
+      "signals": [
+        { "type": "selector", "value": "i.bi", "weight": 0.85 },
+        { "type": "resource", "pattern": "bootstrap-icons", "weight": 0.9 }
+      ]
+    },
+    {
+      "id": "remixicon", "name": "Remix Icon", "category": "icons",
+      "why": "Open-source line & fill icon set",
+      "signals": [
+        { "type": "classPattern", "pattern": "^ri-[a-z0-9-]+-(line|fill)$", "min": 1, "weight": 0.9 },
+        { "type": "resource", "pattern": "remixicon", "weight": 0.9 }
+      ]
+    },
+    {
+      "id": "iconify", "name": "Iconify", "category": "icons",
+      "why": "Loader for 100+ icon sets; check the icon prefix for the actual set",
+      "signals": [
+        { "type": "selector", "value": "iconify-icon, .iconify", "weight": 0.9 },
+        { "type": "resource", "pattern": "(api|code)\\.iconify\\.design", "weight": 0.9 }
+      ]
+    },
+
+    {
+      "id": "google-fonts", "name": "Google Fonts", "category": "fonts",
+      "why": "Free fonts; same family available for Figma & dev",
+      "signals": [ { "type": "resource", "pattern": "fonts\\.(googleapis|gstatic)\\.com", "weight": 0.95 } ]
+    },
+    {
+      "id": "adobe-fonts", "name": "Adobe Fonts", "category": "fonts",
+      "why": "Licensed via Adobe; needs a Creative Cloud licence to reuse",
+      "signals": [ { "type": "resource", "pattern": "(use|p)\\.typekit\\.net", "weight": 0.95 } ]
+    },
+    {
+      "id": "fontshare", "name": "Fontshare", "category": "fonts",
+      "why": "Free fonts from Indian Type Foundry",
+      "signals": [ { "type": "resource", "pattern": "(api|cdn)\\.fontshare\\.com", "weight": 0.95 } ]
+    },
+    {
+      "id": "bunny-fonts", "name": "Bunny Fonts", "category": "fonts",
+      "why": "Privacy-friendly mirror of open-source fonts",
+      "signals": [ { "type": "resource", "pattern": "fonts\\.bunny\\.net", "weight": 0.95 } ]
+    },
+    {
+      "id": "self-hosted-fonts", "name": "Self-hosted fonts", "category": "fonts",
+      "why": "Font files served from the site itself; check the licence before reuse",
+      "signals": [ { "type": "sameOriginFont", "weight": 0.9 } ]
+    },
+
+    {
+      "id": "gsap", "name": "GSAP", "category": "motion",
+      "why": "Timeline animation library behind most award-style sites",
+      "signals": [
+        { "type": "global", "path": "gsap", "weight": 0.95 },
+        { "type": "resource", "pattern": "gsap", "weight": 0.7 }
+      ]
+    },
+    {
+      "id": "gsap-scrolltrigger", "name": "GSAP ScrollTrigger", "category": "motion", "implies": ["gsap"],
+      "why": "Scroll-linked animation & pinning",
+      "signals": [ { "type": "global", "path": "ScrollTrigger", "weight": 0.95 } ]
+    },
+    {
+      "id": "lottie", "name": "Lottie", "category": "motion",
+      "why": "After Effects animations exported as JSON/.lottie",
+      "signals": [
+        { "type": "selector", "value": "lottie-player, dotlottie-player, dotlottie-wc", "weight": 0.95 },
+        { "type": "global", "path": "lottie", "weight": 0.85 },
+        { "type": "global", "path": "bodymovin", "weight": 0.85 }
+      ]
+    },
+    {
+      "id": "rive", "name": "Rive", "category": "motion",
+      "why": "Interactive state-machine animations",
+      "signals": [
+        { "type": "global", "path": "rive", "weight": 0.85 },
+        { "type": "resource", "pattern": "@rive-app|rive\\.wasm|\\.riv(\\?|$)", "weight": 0.9 }
+      ]
+    },
+    {
+      "id": "spline", "name": "Spline", "category": "motion",
+      "why": "3D scenes designed in Spline",
+      "signals": [
+        { "type": "selector", "value": "spline-viewer", "weight": 0.95 },
+        { "type": "resource", "pattern": "spline\\.design", "weight": 0.9 }
+      ]
+    },
+    {
+      "id": "threejs", "name": "Three.js", "category": "motion",
+      "why": "Custom WebGL 3D, hand-coded",
+      "signals": [ { "type": "global", "path": "__THREE__", "weight": 0.95 } ]
+    },
+    {
+      "id": "lenis", "name": "Lenis", "category": "motion",
+      "why": "Smooth-scroll library",
+      "signals": [ { "type": "selector", "value": "html.lenis", "weight": 0.9 } ]
+    },
+    {
+      "id": "locomotive-scroll", "name": "Locomotive Scroll", "category": "motion",
+      "why": "Smooth scroll & parallax library",
+      "signals": [ { "type": "selector", "value": "[data-scroll-container]", "weight": 0.85 } ]
+    },
+    {
+      "id": "barba", "name": "Barba.js", "category": "motion",
+      "why": "Page-transition library",
+      "signals": [
+        { "type": "selector", "value": "[data-barba='wrapper']", "weight": 0.95 },
+        { "type": "global", "path": "barba", "weight": 0.85 }
+      ]
+    },
+    {
+      "id": "aos", "name": "AOS", "category": "motion",
+      "why": "Animate-on-scroll presets (fade, slide, zoom)",
+      "signals": [ { "type": "selector", "value": "[data-aos]", "weight": 0.9 } ]
+    },
+
+    {
+      "id": "swiper", "name": "Swiper", "category": "components",
+      "why": "Carousel/slider; behaviour & breakpoints set in JS config",
+      "signals": [ { "type": "selector", "value": ".swiper-wrapper", "weight": 0.9 } ]
+    }
+  ]
+}
