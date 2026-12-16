@@ -1,9 +1,24 @@
 import type { Msg } from '@/utils/messages';
 
 const status = document.querySelector<HTMLParagraphElement>('#status')!;
+const shortcutEl = document.querySelector<HTMLElement>('#shortcut')!;
 const openedAt = performance.now();
+const isMac = /Mac/i.test(navigator.userAgent);
+
+/** The user's actual shortcut (they can change it), in Mac symbols on macOS. */
+async function getShortcut(): Promise<string> {
+  const cmd = (await browser.commands.getAll()).find((c) => c.name === 'toggle-panel');
+  const raw = cmd?.shortcut ?? '';
+  if (!isMac || raw === '') return raw;
+  const symbols: Record<string, string> = { Alt: '⌥', Option: '⌥', Shift: '⇧', Ctrl: '⌃', MacCtrl: '⌃', Command: '⌘' };
+  return raw.includes('+') ? raw.split('+').map((k) => symbols[k] ?? k).join('') : raw; // Chrome already uses symbols
+}
 
 async function connect() {
+  const shortcut = await getShortcut();
+  shortcutEl.textContent = shortcut || 'No shortcut';
+  const hint = shortcut ? `press ${shortcut}` : 'click the toolbar icon';
+
   const win = await browser.windows.getCurrent();
   if (win.id === undefined) return;
 
@@ -19,7 +34,7 @@ async function connect() {
     status.textContent = `Connected to ${new URL(res.url).host}`;
     status.dataset.state = 'ok';
   } else {
-    status.textContent = 'Press Alt+Shift+D on a web page to inspect it.';
+    status.textContent = `Open a web page, then ${hint} to inspect it. Browser pages (chrome://, about:) can't be inspected.`;
     status.dataset.state = 'error';
   }
 }

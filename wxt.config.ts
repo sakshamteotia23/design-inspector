@@ -8,7 +8,7 @@ export default defineConfig({
     description: 'Keyboard-first design inspector: spacing, type, colour, tokens & stack detection.',
     // Minimal permissions (see CLAUDE.md). `sidePanel` is Chromium-only; Firefox uses sidebar_action.
     permissions: ['activeTab', 'scripting', 'storage', ...(browser === 'firefox' ? [] : ['sidePanel'])],
-    action: { default_title: 'Design Inspector (Alt+Shift+D)' },
+    action: { default_title: 'Design Inspector' },
     commands: {
       'toggle-panel': {
         suggested_key: { default: 'Alt+Shift+D' },
