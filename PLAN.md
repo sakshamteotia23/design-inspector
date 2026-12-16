@@ -1,6 +1,6 @@
 # Plan
 
-**Status:** Phase 0 verified in Chrome (panel opens & connects via toolbar icon & shortcut). Firefox check pending. Rules, matcher & collector drafted (untested on live sites).
+**Status:** Phase 0 done (verified in Chrome). Phase 1 Stack tab built; tuning on test sites pending.
 
 ## Done
 - [x] Product brief & locked decisions (see CLAUDE.md)
@@ -17,8 +17,8 @@
 - **Done when:** an empty panel opens in both browsers via the shortcut
 
 ## Phase 1: Stack tab (S)
-- [ ] Wire `collect.ts` + MAIN-world `checkGlobals` + `detect.ts` into a "Stack" tab
-- [ ] Show results grouped by category, with confidence & evidence
+- [x] Wire `collect.ts` + MAIN-world `checkGlobals` + `detect.ts` into a "Stack" tab
+- [x] Show results grouped by category, with confidence & evidence
 - [ ] Run on the test sites below; tune weights; fix false positives & misses
 - **Done when:** detection on all test sites matches manual verification
 

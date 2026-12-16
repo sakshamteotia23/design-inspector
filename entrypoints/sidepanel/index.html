@@ -11,9 +11,14 @@
       <h1>Design Inspector</h1>
       <kbd id="shortcut"></kbd>
     </header>
-    <main>
-      <p id="status" role="status">Connecting…</p>
-    </main>
+    <nav aria-label="Tools">
+      <span class="tab" aria-current="page">Stack</span>
+    </nav>
+    <section class="toolbar">
+      <p id="status" role="status">Scanning…</p>
+      <button id="rescan" type="button" title="Rescan this page (R)">Rescan <kbd>R</kbd></button>
+    </section>
+    <main id="results" aria-live="polite"></main>
     <script type="module" src="./main.ts"></script>
   </body>
 </html>
