@@ -88,12 +88,12 @@
     },
 
     {
-      "id": "tailwind", "name": "Tailwind CSS", "category": "ui-library",
+      "id": "tailwind", "name": "Tailwind CSS", "category": "styling",
       "why": "Utility classes expose the spacing, colour & type scale directly",
       "signals": [
         { "type": "cssVar", "name": "--tw-ring-offset-width", "weight": 0.9 },
         { "type": "classPattern", "pattern": "^(sm|md|lg|xl|2xl|hover|focus|dark):", "min": 5, "weight": 0.8 },
-        { "type": "classPattern", "pattern": "^-?(p|px|py|pt|pb|pl|pr|m|mx|my|mt|mb|gap|space-[xy])-(\\d+(\\.5)?|\\[.+\\])$", "min": 10, "weight": 0.7 }
+        { "type": "classPattern", "pattern": "^-?(p|px|py|pt|pb|pl|pr|m|mx|my|mt|mb|gap|space-[xy])-(\\d+(\\.5)?|\\[.+\\])$", "min": 10, "weight": 0.5 }
       ]
     },
     {
@@ -163,6 +163,15 @@
       "signals": [
         { "type": "cssVar", "name": "--color-base-100", "weight": 0.6 },
         { "type": "cssVar", "name": "--b1", "weight": 0.6 }
+      ]
+    },
+
+    {
+      "id": "primer", "name": "Primer (GitHub)", "category": "ui-library",
+      "why": "GitHub's design system; tokens as --fgColor-* & --bgColor-* variables",
+      "signals": [
+        { "type": "cssVar", "name": "--fgColor-default", "weight": 0.9 },
+        { "type": "cssVar", "name": "--color-fg-default", "weight": 0.85 }
       ]
     },
 
