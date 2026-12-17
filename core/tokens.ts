@@ -18,6 +18,7 @@ export interface RawStyles {
   shadows: Counts;      // box-shadow values
   breakpoints: Counts;  // px numbers as strings
   cssVars: [string, string][]; // custom property -> resolved value on :root
+  contrastFails?: Counts;       // "fgHex|bgHex|ratio" of text failing WCAG AA
 }
 
 export type ColorRole = 'text' | 'background' | 'border';
@@ -103,7 +104,7 @@ function baseName(o: Oklch): string {
 }
 
 /** Perceptual distance in OKLab. */
-function deltaE(a: Oklch, b: Oklch): number {
+export function deltaE(a: Oklch, b: Oklch): number {
   const ax = a.c * Math.cos((a.h * Math.PI) / 180), ay = a.c * Math.sin((a.h * Math.PI) / 180);
   const bx = b.c * Math.cos((b.h * Math.PI) / 180), by = b.c * Math.sin((b.h * Math.PI) / 180);
   return Math.hypot(a.l - b.l, ax - bx, ay - by);
@@ -156,15 +157,18 @@ export function extractColors(raw: RawStyles): ColorToken[] {
 
 const BASES = [16, 12, 10, 8, 6, 5, 4, 3, 2];
 
-/** Largest base unit that covers >= 80% of spacing usage (weighted by count). */
+/**
+ * Largest base unit covering most spacing usage (weighted by count). The common 4 & 8px grids need 70%,
+ * other bases 85%, so a few stray values don't pull the base down to 2px.
+ */
 export function inferBase(values: [number, number][]): number {
   const total = values.reduce((s, [, n]) => s + n, 0);
   if (!total) return 4;
   for (const base of BASES) {
     const covered = values.reduce((s, [px, n]) => s + (Math.abs(px / base - Math.round(px / base)) < 0.01 ? n : 0), 0);
-    if (covered / total >= 0.8) return base;
+    if (covered / total >= (base === 4 || base === 8 ? 0.7 : 0.85)) return base;
   }
-  return 1;
+  return 4; // no clear grid: audit against the most common web grid
 }
 
 export function extractSpacing(raw: RawStyles): TokenSet['spacing'] {

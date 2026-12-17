@@ -1,6 +1,6 @@
 # Plan
 
-**Status:** Phases 0–2 done. Phase 3 Token Extractor built; matches Bootstrap 5.3 on a local fixture, live-site check pending.
+**Status:** Phases 0–3 done. Phase 4 built (summary, audit, copy as CSS/Tailwind/SVG, layout mode); design-QA trial pending.
 
 ## Done
 - [x] Product brief & locked decisions (see CLAUDE.md)
@@ -39,9 +39,9 @@
 - **Done when:** extracted tokens for a known system (e.g. getbootstrap.com) match its real values
 
 ## Phase 4: Summary, audit & copy (M)
-- [ ] Page summary: every font, colour & spacing value with counts
-- [ ] Off-scale audit against the inferred scale
-- [ ] Copy element as CSS or Tailwind; layout (flex/grid) & icon tools
+- [x] Page summary: every font, colour & spacing value with counts
+- [x] Off-scale audit against the inferred scale (+ near-duplicate colours, one-off font sizes, WCAG AA contrast; click to highlight)
+- [x] Copy element as CSS or Tailwind; layout (flex/grid, `L`) & icon tools (copy inline SVG)
 - **Done when:** an engineer uses it in a design QA review
 
 ## Phase 5: Team rollout (S)

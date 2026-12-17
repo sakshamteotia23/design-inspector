@@ -1,4 +1,6 @@
-import type { InspectMode, MeasureInfo, Msg, Pick, ScanResult, StylesResult } from '@/utils/messages';
+import type { Code, InspectMode, MeasureInfo, Msg, Pick, ScanResult, StylesResult } from '@/utils/messages';
+import type { LayoutInfo } from '@/core/layout';
+import { audit, summarise, type AuditItem } from '@/core/audit';
 import type { TypeInfo } from '@/core/typography';
 import { sidesText, type BoxInfo } from '@/core/box';
 import type { ColorInfo } from '@/core/contrast';
@@ -93,13 +95,14 @@ async function scan() {
 }
 
 // ---------- Tabs ----------
-type Tab = 'inspect' | 'tokens' | 'stack';
+type Tab = 'inspect' | 'tokens' | 'summary' | 'stack';
 let scanned = false;
 
 function showTab(tab: Tab) {
   for (const b of document.querySelectorAll<HTMLButtonElement>('.tab')) b.setAttribute('aria-selected', String(b.dataset.tab === tab));
   $('#tab-inspect').hidden = tab !== 'inspect';
   $('#tab-tokens').hidden = tab !== 'tokens';
+  $('#tab-summary').hidden = tab !== 'summary';
   $('#tab-stack').hidden = tab !== 'stack';
   if (tab === 'stack' && !scanned) { scanned = true; void scan(); }
 }
@@ -113,6 +116,7 @@ const MODE_HINT: Record<InspectMode, string> = {
   measure: 'Click one element, then hover or click another',
   type: 'Hover text · click to pin',
   color: 'Hover text · click to pin',
+  layout: 'Hover inside a flex or grid container · click to pin',
 };
 let mode: InspectMode | null = null;
 
@@ -120,7 +124,7 @@ function setMode(next: InspectMode | null, note?: string) {
   mode = next;
   for (const b of modeButtons) b.setAttribute('aria-pressed', String(b.dataset.mode === next));
   inspStatus.dataset.state = note ? 'error' : next ? 'on' : '';
-  inspStatus.textContent = note ?? (next ? `${MODE_HINT[next]} · Esc exits` : 'Pick a tool: I box · M measure · T type · C colour');
+  inspStatus.textContent = note ?? (next ? `${MODE_HINT[next]} · Esc exits` : 'Pick a tool: I box · M measure · T type · C colour · L layout');
 }
 
 async function startMode(next: InspectMode | null) {
@@ -221,13 +225,45 @@ function renderColor(c: ColorInfo): Node[] {
   ])];
 }
 
+function renderLayout(l: LayoutInfo): Node[] {
+  const rows: Row[] = [['Display', [l.display]]];
+  if (l.kind === 'flex') rows.push(['Direction', [l.flexDirection]], ['Wrap', [l.flexWrap]], ['Justify', [l.justifyContent]], ['Align', [l.alignItems]]);
+  if (l.kind === 'grid') rows.push(['Columns', [copyable(l.gridTemplateColumns)]], ['Rows', [copyable(l.gridTemplateRows)]], ['Justify', [l.justifyContent]], ['Align', [l.alignItems]]);
+  rows.push(['Gap', [copyable(l.gap)]], ['Items', [`${l.children}`]]);
+  return [el('p', { className: 'sample mono', textContent: l.label }), table(rows)];
+}
+
+let lastCode: Code | null = null;
+
+function copyButton(label: string, text: string) {
+  const b = el('button', { type: 'button', textContent: label });
+  b.addEventListener('click', () => void navigator.clipboard.writeText(text).then(() => {
+    b.textContent = 'Copied';
+    setTimeout(() => (b.textContent = label), 900);
+  }));
+  return b;
+}
+
+function renderCode(code: Code): Node[] {
+  const pre = el('pre', { className: 'code', textContent: code.css });
+  return [
+    el('div', { className: 'codebar' },
+      copyButton('Copy CSS (⇧C)', code.css), copyButton('Copy Tailwind', code.tailwind),
+      ...(code.svg ? [copyButton('Copy SVG', code.svg)] : [])),
+    pre,
+    el('pre', { className: 'code', textContent: code.tailwind }),
+  ];
+}
+
 function renderPick(p: Pick) {
   const nodes =
     p.kind === 'type' ? renderType(p.info)
     : p.kind === 'box' ? renderBox(p.info)
     : p.kind === 'measure' ? renderMeasure(p.info)
+    : p.kind === 'layout' ? renderLayout(p.info)
     : renderColor(p.info);
-  inspResults.replaceChildren(...nodes);
+  lastCode = 'code' in p ? p.code : null;
+  inspResults.replaceChildren(...nodes, ...(lastCode ? renderCode(lastCode) : []));
 }
 
 // Eyedropper: Chromium only (EyeDropper API); hidden where unsupported, e.g. Firefox.
@@ -362,8 +398,73 @@ $<HTMLButtonElement>('#tok-download').addEventListener('click', () => {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 });
 
+
+// ---------- Summary & audit ----------
+const sumStatus = $<HTMLParagraphElement>('#sum-status');
+const sumResults = $<HTMLElement>('#sum-results');
+
+async function highlightOnPage(item: AuditItem | null) {
+  if (windowId === undefined) return;
+  const res = await browser.runtime.sendMessage({ type: 'audit:highlight', windowId, query: item?.query ?? null } satisfies Msg).catch(() => null);
+  if (item) sumStatus.textContent = res?.ok ? `${res.count} element${res.count === 1 ? '' : 's'} highlighted · Esc on the page clears` : "Can't highlight on this tab.";
+}
+
+function countRows(rows: [string, number][], visual?: (v: string) => Node) {
+  const max = Math.max(1, ...rows.map(([, n]) => n));
+  return rows.map(([v, n]) => {
+    const bar = el('span', { className: 'bar' });
+    bar.style.width = `${Math.max(2, (n / max) * 100)}%`;
+    return el('div', { className: 'srow' },
+      el('span', { className: 'name', title: v }, ...(visual ? [visual(v), ' '] : []), v),
+      el('span', {}, bar),
+      el('span', { className: 'count', textContent: `${n}×` }));
+  });
+}
+
+async function summariseAndAudit(scrollToAudit = false) {
+  if (windowId === undefined) return;
+  sumStatus.dataset.state = 'busy';
+  sumStatus.textContent = 'Reading styles…';
+  const res: StylesResult | null = await browser.runtime.sendMessage({ type: 'tokens:collect', windowId } satisfies Msg).catch(() => null);
+  if (!res?.ok) {
+    sumResults.replaceChildren();
+    sumStatus.dataset.state = 'error';
+    sumStatus.textContent = `Can't read this tab. Open a web page, then ${hint}.`;
+    return;
+  }
+  const s = summarise(res.raw);
+  const a = audit(res.raw);
+  sumStatus.dataset.state = 'ok';
+  sumStatus.textContent = `${new URL(res.raw.url).host} · ${res.raw.elements} elements · ${a.items.length} issue${a.items.length === 1 ? '' : 's'}`;
+
+  const issues = a.items.length
+    ? a.items.map((it) => {
+        const b = el('button', { type: 'button', className: 'issue', title: 'Highlight on the page' },
+          el('strong', { textContent: it.title }), el('span', { className: 'count', textContent: `${it.count}×` }),
+          el('span', { className: 'detail', textContent: it.detail }));
+        b.dataset.kind = it.kind;
+        b.addEventListener('click', () => void highlightOnPage(it));
+        return b;
+      })
+    : [el('p', { className: 'ok', textContent: `No issues: spacing sits on a ${a.base}px scale, colours are distinct & text passes AA.` })];
+
+  const auditGroup = group('Audit', `${a.items.length} · ${a.base}px scale · click to highlight`, issues);
+  auditGroup.id = 'audit';
+  sumResults.replaceChildren(
+    auditGroup,
+    group('Fonts', `${s.fonts.length}`, countRows(s.fonts)),
+    group('Font sizes', `${s.sizes.length}`, countRows(s.sizes)),
+    group('Weights', `${s.weights.length}`, countRows(s.weights)),
+    group('Colours', `${s.colors.length}`, countRows(s.colors, (v) => swatch(v))),
+    group('Spacing', `${s.spacing.length}`, countRows(s.spacing)),
+  );
+  if (scrollToAudit) auditGroup.scrollIntoView({ block: 'start' });
+}
+
+$<HTMLButtonElement>('#summarise').addEventListener('click', () => void summariseAndAudit());
+
 // ---------- Init ----------
-const PANEL_KEYS: Record<string, InspectMode> = { i: 'box', m: 'measure', t: 'type', c: 'color' };
+const PANEL_KEYS: Record<string, InspectMode> = { i: 'box', m: 'measure', t: 'type', c: 'color', l: 'layout' };
 
 async function init() {
   const shortcut = await getShortcut();
@@ -401,12 +502,18 @@ async function init() {
   rescanBtn.addEventListener('click', () => void scan());
 
   document.addEventListener('keydown', (e) => {
-    if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
     if ((e.target as HTMLElement).closest('input, select, textarea')) return; // typing a token name
+    if (e.shiftKey) {
+      if (e.key.toLowerCase() === 'c' && lastCode) void navigator.clipboard.writeText(lastCode.css);
+      return;
+    }
     const k = e.key.toLowerCase();
     const next = PANEL_KEYS[k];
     if (next) { showTab('inspect'); void startMode(next); }
-    else if (k === 's') showTab('stack');
+    else if (k === 's') { showTab('summary'); void summariseAndAudit(); }
+    else if (k === 'a') { showTab('summary'); void summariseAndAudit(true); }
+    else if (k === 'd') showTab('stack');
     else if (k === 'e') { showTab('tokens'); void extract(); }
     else if (k === 'r' && !$('#tab-stack').hidden) void scan();
     else if (e.key === 'Escape' && mode) void startMode(null);

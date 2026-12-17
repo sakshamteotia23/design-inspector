@@ -1,6 +1,8 @@
 // Browser-side: gathers raw style usage from the live page for the Token Extractor.
 // Reads only (getComputedStyle, CSSOM); never changes the page. Counts are aggregated here to keep messages small.
 import type { RawStyles } from '@/core/tokens';
+import { describeColor } from '@/core/contrast';
+import { readColor } from '@/utils/read';
 
 const MAX_ELEMENTS = 6000;
 const MAX_VARS = 3000;
@@ -34,6 +36,7 @@ export function collectStyles(): RawStyles {
   const text: Counter = new Map(); // "size|weight|lineHeight|letterSpacing|family"
   const radius: Counter = new Map();
   const shadows: Counter = new Map();
+  const contrastFails: Counter = new Map();
 
   const all = document.body ? document.body.querySelectorAll('*') : [];
   let seen = 0;
@@ -49,6 +52,8 @@ export function collectStyles(): RawStyles {
       bump(colors.text, cs.color);
       bump(families, cs.fontFamily);
       bump(text, [cs.fontSize, cs.fontWeight, cs.lineHeight, cs.letterSpacing, cs.fontFamily].join('|'));
+      const c = describeColor(readColor(el));
+      if (!c.aa && !c.approximate) bump(contrastFails, `${c.fgHex}|${c.bgHex}|${c.ratio}`);
     }
     bump(colors.background, cs.backgroundColor);
     for (const side of ['Top', 'Right', 'Bottom', 'Left'] as const) {
@@ -100,5 +105,6 @@ export function collectStyles(): RawStyles {
     shadows: entries(shadows),
     breakpoints: entries(breakpoints),
     cssVars,
+    contrastFails: entries(contrastFails),
   };
 }

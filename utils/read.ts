@@ -1,6 +1,8 @@
 // Browser-side readers: turn an element's computed style into plain data for core/. Never modify the page.
 import type { RawBox, Sides } from '@/core/box';
 import type { RawColor } from '@/core/contrast';
+import { CODE_PROPS, type RawCode } from '@/core/codegen';
+import type { RawLayout } from '@/core/layout';
 
 const sides = (cs: CSSStyleDeclaration, prop: 'margin' | 'padding' | 'border'): Sides => {
   const get = (side: string) => parseFloat(cs.getPropertyValue(prop === 'border' ? `border-${side}-width` : `${prop}-${side}`)) || 0;
@@ -43,4 +45,44 @@ export function readColor(el: Element): RawColor {
     tag: el.tagName.toLowerCase(),
     text: (el.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 80),
   };
+}
+
+
+export function readCode(el: Element): RawCode {
+  const cs = getComputedStyle(el);
+  const style: Record<string, string> = {};
+  for (const p of CODE_PROPS) style[p] = cs[p];
+  return { tag: el.tagName.toLowerCase(), style };
+}
+
+export const elLabel = (el: Element) =>
+  el.tagName.toLowerCase() + (el.id ? `#${el.id}` : '') + [...el.classList].slice(0, 2).map((c) => `.${c}`).join('');
+
+/** Nearest flex or grid container: the element itself or an ancestor. */
+export function layoutContainer(el: Element): Element {
+  for (let n: Element | null = el; n && n !== document.documentElement; n = n.parentElement) {
+    if (/flex|grid/.test(getComputedStyle(n).display)) return n;
+  }
+  return el;
+}
+
+export function readLayout(el: Element): RawLayout {
+  const cs = getComputedStyle(el);
+  const visible = [...el.children].filter((c) => getComputedStyle(c).display !== 'none');
+  return {
+    label: elLabel(el),
+    display: cs.display, flexDirection: cs.flexDirection, flexWrap: cs.flexWrap,
+    justifyContent: cs.justifyContent, alignItems: cs.alignItems, rowGap: cs.rowGap, columnGap: cs.columnGap,
+    gridTemplateColumns: cs.gridTemplateColumns, gridTemplateRows: cs.gridTemplateRows,
+    children: visible.length,
+  };
+}
+
+/** Outer SVG markup if the element is (inside) an inline <svg>, with computed currentColor kept. */
+export function svgMarkup(el: Element): string | undefined {
+  const svg = el.closest('svg');
+  if (!svg) return undefined;
+  const copy = svg.cloneNode(true) as SVGSVGElement;
+  if (!copy.getAttribute('xmlns')) copy.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+  return copy.outerHTML;
 }

@@ -1,12 +1,14 @@
 // Inspector overlay in its own closed shadow root: page CSS can't leak in or out, and the page layout
 // is untouched (one fixed, pointer-events:none host appended to <html>).
-// Modes: box (I), measure (M), type (T), colour (C). Esc exits.
+// Modes: box (I), measure (M), type (T), colour (C), layout (L). Shift+C copies CSS. Esc exits.
 import { describeBox, measure, type Rect, type Sides } from '@/core/box';
 import { describeColor } from '@/core/contrast';
 import { describeType } from '@/core/typography';
-import type { InspectMode, Pick } from '@/utils/messages';
+import { toCss, toTailwind } from '@/core/codegen';
+import { describeLayout } from '@/core/layout';
+import type { Code, InspectMode, Pick } from '@/utils/messages';
 import { readType } from '@/utils/fonts';
-import { readBox, readColor } from '@/utils/read';
+import { layoutContainer, readBox, readCode, readColor, readLayout, svgMarkup } from '@/utils/read';
 
 const BLUE = 'oklch(0.65 0.2 255';
 const CSS = `
@@ -20,6 +22,8 @@ div { position: fixed; pointer-events: none; box-sizing: border-box; display: no
 .padding { border-color: oklch(0.8 0.13 145 / 0.55); }
 .content { background: ${BLUE} / 0.35); }
 .line { background: oklch(0.62 0.25 15); }
+.container { outline: 2px solid oklch(0.6 0.22 300); background: oklch(0.6 0.22 300 / 0.06); }
+.child { outline: 1px dashed oklch(0.6 0.22 300); background: oklch(0.6 0.22 300 / 0.1); }
 .label { padding: 1px 4px; border-radius: 3px; font: 11px/1.3 ui-monospace, SFMono-Regular, Menlo, monospace;
   color: #fff; background: oklch(0.62 0.25 15); white-space: nowrap; }
 .tip { max-width: 420px; padding: 4px 8px; border-radius: 4px; font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -33,8 +37,14 @@ const HINTS: Record<InspectMode, string> = {
   measure: 'Measure · click 1st element, then hover or click a 2nd',
   type: 'Type · click to pin',
   color: 'Colour & contrast · click to pin',
+  layout: 'Flex & grid layout · click to pin',
 };
-const KEYS: Record<string, InspectMode> = { i: 'box', m: 'measure', t: 'type', c: 'color' };
+const KEYS: Record<string, InspectMode> = { i: 'box', m: 'measure', t: 'type', c: 'color', l: 'layout' };
+
+export function codeFor(el: Element): Code {
+  const raw = readCode(el);
+  return { css: toCss(raw), tailwind: toTailwind(raw), svg: svgMarkup(el) };
+}
 
 export interface OverlayCallbacks {
   onPick(pick: Pick): void;
@@ -98,8 +108,23 @@ export function createOverlay(cb: OverlayCallbacks) {
     show(outline, rectOf(b));
   }
 
+  function drawLayout(el: Element) {
+    const box = layoutContainer(el);
+    show(outline, rectOf(box));
+    outline.className = 'container';
+    for (const child of box.children) {
+      const r = rectOf(child);
+      if (!r.width && !r.height) continue;
+      const d = div('child');
+      show(d, r);
+      lines.append(d);
+    }
+    return box;
+  }
+
   function summary(el: Element): string {
     switch (mode) {
+      case 'layout': return describeLayout(readLayout(layoutContainer(el))).short;
       case 'type': return describeType(readType(el)).short;
       case 'color': return describeColor(readColor(el)).short;
       default: return describeBox(readBox(el)).short;
@@ -117,6 +142,7 @@ export function createOverlay(cb: OverlayCallbacks) {
 
   function redraw() {
     hide(outline, pinBox, rings.margin, rings.border, rings.padding, rings.content, tip);
+    outline.className = 'outline';
     lines.replaceChildren();
     if (!mode) return;
     if (mode === 'measure') {
@@ -128,6 +154,7 @@ export function createOverlay(cb: OverlayCallbacks) {
     if (pinned?.isConnected) show(pinBox, rectOf(pinned));
     if (!hovered?.isConnected) return;
     if (mode === 'box') drawBoxModel(hovered);
+    else if (mode === 'layout') { showTip(drawLayout(hovered)); return; }
     else show(outline, rectOf(hovered));
     showTip(hovered);
   }
@@ -151,9 +178,10 @@ export function createOverlay(cb: OverlayCallbacks) {
 
   function pick(el: Element): Pick {
     switch (mode) {
-      case 'type': return { kind: 'type', info: describeType(readType(el)) };
-      case 'color': return { kind: 'color', info: describeColor(readColor(el)) };
-      default: return { kind: 'box', info: describeBox(readBox(el)) };
+      case 'type': return { kind: 'type', info: describeType(readType(el)), code: codeFor(el) };
+      case 'color': return { kind: 'color', info: describeColor(readColor(el)), code: codeFor(el) };
+      case 'layout': { const box = layoutContainer(el); return { kind: 'layout', info: describeLayout(readLayout(box)), code: codeFor(box) }; }
+      default: return { kind: 'box', info: describeBox(readBox(el)), code: codeFor(el) };
     }
   }
 
@@ -171,7 +199,7 @@ export function createOverlay(cb: OverlayCallbacks) {
         pinned = el;
       }
     } else {
-      pinned = el;
+      pinned = mode === 'layout' ? layoutContainer(el) : el;
       cb.onPick(pick(el));
     }
     redraw();
@@ -180,9 +208,25 @@ export function createOverlay(cb: OverlayCallbacks) {
   const onKey = (e: KeyboardEvent) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.key === 'Escape') { block(e); stop(); return; }
+    if (e.shiftKey && e.key.toLowerCase() === 'c') { block(e); void copyCss(); return; }
     const next = KEYS[e.key.toLowerCase()];
     if (next && !e.shiftKey) { block(e); start(next); }
   };
+
+  /** Shift+C: copies the pinned (else hovered) element's CSS. Runs in the page, which has focus. */
+  async function copyCss() {
+    const el = pinned ?? hovered;
+    if (!el) return;
+    const target = mode === 'layout' ? layoutContainer(el) : el;
+    const before = hint.textContent;
+    try {
+      await navigator.clipboard.writeText(codeFor(target).css);
+      hint.textContent = 'CSS copied';
+    } catch {
+      hint.textContent = 'Copy blocked by this page: use Copy CSS in the panel';
+    }
+    setTimeout(() => (hint.textContent = before), 1200);
+  }
 
   const onScroll = () => redraw();
   const swallow = ['mousedown', 'mouseup', 'pointerdown', 'pointerup', 'auxclick', 'dblclick', 'contextmenu'] as const;
@@ -199,7 +243,7 @@ export function createOverlay(cb: OverlayCallbacks) {
     }
     if (mode !== next) pinned = null;
     mode = next;
-    hint.textContent = `${HINTS[next]} · I M T C switch · Esc exits`;
+    hint.textContent = `${HINTS[next]} · I M T C L switch · Shift+C copy CSS · Esc exits`;
     redraw();
     cb.onMode(mode);
   }
