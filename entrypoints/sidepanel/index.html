@@ -13,6 +13,7 @@
     </header>
     <nav aria-label="Tools" role="tablist">
       <button class="tab" role="tab" data-tab="inspect" aria-selected="true">Inspect</button>
+      <button class="tab" role="tab" data-tab="tokens" aria-selected="false">Tokens <kbd>E</kbd></button>
       <button class="tab" role="tab" data-tab="stack" aria-selected="false">Stack <kbd>S</kbd></button>
     </nav>
 
@@ -26,6 +27,19 @@
       </div>
       <p id="insp-status" class="status pad" role="status"></p>
       <main id="insp-results" aria-live="polite"></main>
+    </section>
+
+    <section id="tab-tokens" role="tabpanel" hidden>
+      <div class="toolbar">
+        <p id="tok-status" class="status" role="status">Extract design tokens from this page.</p>
+        <button id="extract" type="button">Extract <kbd>E</kbd></button>
+      </div>
+      <div id="tok-export" class="export" hidden>
+        <select id="tok-format" aria-label="Export format"></select>
+        <button id="tok-copy" type="button">Copy</button>
+        <button id="tok-download" type="button">Download</button>
+      </div>
+      <main id="tok-results" aria-live="polite"></main>
     </section>
 
     <section id="tab-stack" role="tabpanel" hidden>

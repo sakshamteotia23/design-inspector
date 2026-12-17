@@ -3,6 +3,7 @@ import type { PageSnapshot } from '@/core/detect';
 import type { TypeInfo } from '@/core/typography';
 import type { BoxInfo, Segment } from '@/core/box';
 import type { ColorInfo } from '@/core/contrast';
+import type { RawStyles } from '@/core/tokens';
 
 export type InspectMode = 'box' | 'measure' | 'type' | 'color';
 
@@ -38,4 +39,9 @@ export type Msg =
   | { type: 'inspect:stop'; windowId: number }
   | { type: 'content:inspect'; mode: InspectMode | null }
   | { type: 'inspect:picked'; pick: Pick }
-  | { type: 'inspect:mode'; mode: InspectMode | null };
+  | { type: 'inspect:mode'; mode: InspectMode | null }
+  // Token Extractor: panel -> background -> content; content answers with raw style usage.
+  | { type: 'tokens:collect'; windowId: number }
+  | { type: 'content:styles' };
+
+export type StylesResult = { ok: true; raw: RawStyles } | { ok: false; error: string };

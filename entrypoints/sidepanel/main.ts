@@ -1,8 +1,10 @@
-import type { InspectMode, MeasureInfo, Msg, Pick, ScanResult } from '@/utils/messages';
+import type { InspectMode, MeasureInfo, Msg, Pick, ScanResult, StylesResult } from '@/utils/messages';
 import type { TypeInfo } from '@/core/typography';
 import { sidesText, type BoxInfo } from '@/core/box';
 import type { ColorInfo } from '@/core/contrast';
 import { formatOklch, parseColor, rgbToOklch, toHex } from '@/core/color';
+import type { Token, TokenSet } from '@/core/tokens';
+import { exportTokens, FORMATS, type ExportFormat } from '@/core/export';
 import { detect, requirements, type Detection, type Rule } from '@/core/detect';
 import stackRules from '@/core/stack-rules.json';
 
@@ -91,12 +93,13 @@ async function scan() {
 }
 
 // ---------- Tabs ----------
-type Tab = 'inspect' | 'stack';
+type Tab = 'inspect' | 'tokens' | 'stack';
 let scanned = false;
 
 function showTab(tab: Tab) {
   for (const b of document.querySelectorAll<HTMLButtonElement>('.tab')) b.setAttribute('aria-selected', String(b.dataset.tab === tab));
   $('#tab-inspect').hidden = tab !== 'inspect';
+  $('#tab-tokens').hidden = tab !== 'tokens';
   $('#tab-stack').hidden = tab !== 'stack';
   if (tab === 'stack' && !scanned) { scanned = true; void scan(); }
 }
@@ -250,6 +253,115 @@ function hexToRgb(hex: string) {
   return `rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`;
 }
 
+
+// ---------- Token Extractor ----------
+const tokStatus = $<HTMLParagraphElement>('#tok-status');
+const tokResults = $<HTMLElement>('#tok-results');
+const tokExport = $<HTMLElement>('#tok-export');
+const tokFormat = $<HTMLSelectElement>('#tok-format');
+let tokens: TokenSet | null = null;
+
+for (const [id, f] of Object.entries(FORMATS)) tokFormat.append(el('option', { value: id, textContent: f.label }));
+
+function setTokStatus(text: string, state: 'ok' | 'error' | 'busy' | '') {
+  tokStatus.textContent = text;
+  tokStatus.dataset.state = state;
+}
+
+/** Clustering runs in a Web Worker so the panel stays responsive on large pages. */
+function cluster(raw: import('@/core/tokens').RawStyles): Promise<TokenSet> {
+  return new Promise((resolve, reject) => {
+    const worker = new Worker(new URL('./tokens.worker.ts', import.meta.url), { type: 'module' });
+    worker.onmessage = (e: MessageEvent<TokenSet>) => { resolve(e.data); worker.terminate(); };
+    worker.onerror = (e) => { reject(new Error(e.message)); worker.terminate(); };
+    worker.postMessage(raw);
+  });
+}
+
+async function extract() {
+  if (windowId === undefined) return;
+  setTokStatus('Reading styles…', 'busy');
+  const res: StylesResult | null = await browser.runtime.sendMessage({ type: 'tokens:collect', windowId } satisfies Msg).catch(() => null);
+  if (!res?.ok) {
+    tokResults.replaceChildren();
+    tokExport.hidden = true;
+    return setTokStatus(`Can't read this tab. Open a web page, then ${hint}.`, 'error');
+  }
+  setTokStatus('Clustering…', 'busy');
+  try {
+    tokens = await cluster(res.raw);
+  } catch (e) {
+    return setTokStatus(`Extraction failed: ${e instanceof Error ? e.message : String(e)}`, 'error');
+  }
+  const host = new URL(tokens.source).host;
+  setTokStatus(`${host} · ${tokens.elements} elements · ${tokens.cssVarCount} CSS variables read`, 'ok');
+  tokExport.hidden = false;
+  renderTokens(tokens);
+}
+
+const kebab = (v: string) => v.trim().toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '');
+
+/** One token row: [visual] [editable name] [count] / value line. */
+function tokRow(t: Token, visual: Node, value: (string | Node)[]) {
+  const input = document.createElement('input');
+  input.value = t.name;
+  input.spellcheck = false;
+  input.setAttribute('aria-label', 'Token name');
+  input.addEventListener('change', () => { t.name = kebab(input.value) || t.name; input.value = t.name; });
+  return el('div', { className: 'tok' }, visual, input, el('span', { className: 'count', textContent: `${t.count}×`, title: `Used ${t.count} times` }),
+    el('span', { className: 'val' }, ...value));
+}
+
+function group(title: string, meta: string, rows: Node[], open = true) {
+  const d = el('details', { className: 'group', open },
+    el('summary', {}, title, ' ', el('span', { className: 'meta', textContent: meta })), ...rows);
+  return d;
+}
+
+function renderTokens(t: TokenSet) {
+  const maxSpace = Math.max(1, ...t.spacing.tokens.map((s) => s.px));
+  const box = (css: string) => { const b = el('span', { className: 'swatch' }); b.style.cssText = css; return b; };
+  const varNote = (v?: string) => (v ? ` · var(${v})` : '');
+  const sections = [
+    group('Colour', `${t.colors.length}`, t.colors.map((c) =>
+      tokRow(c, swatch(c.value), [`${c.value} · ${c.oklch} · ${c.roles.join(', ')}${varNote(c.cssVar)}`]))),
+    group('Spacing', `base ${t.spacing.base}px · ${t.spacing.tokens.length}`, t.spacing.tokens.map((s) => {
+      const bar = el('span', { className: 'bar' });
+      bar.style.width = `${Math.max(2, (s.px / maxSpace) * 100)}%`;
+      return tokRow(s, el('span'), [bar, ' ', s.value, s.onScale ? '' : el('span', { className: 'off', textContent: ' · off-scale' }), varNote(s.cssVar)]);
+    })),
+    group('Font families', `${t.fonts.length}`, t.fonts.map((f) => tokRow(f, el('span', { textContent: 'Aa' }), [f.value]))),
+    group('Type ramp', `${t.text.length}`, t.text.map((x) => {
+      const sample = el('span', { textContent: 'Aa' });
+      sample.style.cssText = `font-family:${x.family};font-size:${Math.min(parseFloat(x.size), 22)}px;font-weight:${x.weight}`;
+      return tokRow(x, sample, [`${x.size} / ${x.lineHeight} · ${x.weight}${x.letterSpacing !== 'normal' ? ` · ${x.letterSpacing}` : ''}`]);
+    })),
+    group('Radius', `${t.radius.length}`, t.radius.map((r) => tokRow(r, box(`border-radius:${r.name === "radius-full" ? 8 : Math.min(parseFloat(r.value) / 2, 6)}px;background:oklch(0.65 0.2 255 / 0.35)`), [r.value]))),
+    group('Shadows', `${t.shadows.length}`, t.shadows.map((x) => tokRow(x, box(`box-shadow:${x.value};background:Canvas`), [x.value]))),
+    group('Breakpoints', `${t.breakpoints.length}`, t.breakpoints.map((b) => tokRow(b, el('span'), [b.value]))),
+  ];
+  tokResults.replaceChildren(...sections);
+}
+
+$<HTMLButtonElement>('#extract').addEventListener('click', () => void extract());
+$<HTMLButtonElement>('#tok-copy').addEventListener('click', async (e) => {
+  if (!tokens) return;
+  const btn = e.currentTarget as HTMLButtonElement;
+  await navigator.clipboard.writeText(exportTokens(tokens, tokFormat.value as ExportFormat));
+  btn.textContent = 'Copied';
+  setTimeout(() => (btn.textContent = 'Copy'), 900);
+});
+$<HTMLButtonElement>('#tok-download').addEventListener('click', () => {
+  if (!tokens) return;
+  const f = FORMATS[tokFormat.value as ExportFormat];
+  const url = URL.createObjectURL(new Blob([exportTokens(tokens, tokFormat.value as ExportFormat)], { type: f.mime }));
+  const a = el('a', { href: url, download: f.file });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
+
 // ---------- Init ----------
 const PANEL_KEYS: Record<string, InspectMode> = { i: 'box', m: 'measure', t: 'type', c: 'color' };
 
@@ -290,10 +402,12 @@ async function init() {
 
   document.addEventListener('keydown', (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+    if ((e.target as HTMLElement).closest('input, select, textarea')) return; // typing a token name
     const k = e.key.toLowerCase();
     const next = PANEL_KEYS[k];
     if (next) { showTab('inspect'); void startMode(next); }
     else if (k === 's') showTab('stack');
+    else if (k === 'e') { showTab('tokens'); void extract(); }
     else if (k === 'r' && !$('#tab-stack').hidden) void scan();
     else if (e.key === 'Escape' && mode) void startMode(null);
   });

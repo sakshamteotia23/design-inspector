@@ -36,12 +36,19 @@ export function oklchToRgb({ l, c, h, a }: Oklch): Rgba {
   return { r, g, b, a };
 }
 
-/** Parses computed-style colours: rgb()/rgba() (legacy & space syntax) and oklch(). */
+/** Parses #hex, rgb()/rgba() (legacy & space syntax) and oklch(). */
 export function parseColor(css: string): Rgba | null {
   const s = css.trim().toLowerCase();
   const nums = (body: string) =>
     body.split(/[\s,/]+/).filter(Boolean).map((t) => (t.endsWith('%') ? parseFloat(t) / 100 : t === 'none' ? 0 : parseFloat(t)));
-  let m = /^rgba?\((.+)\)$/.exec(s);
+  let m = /^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/.exec(s);
+  if (m) {
+    let h = m[1]!;
+    if (h.length <= 4) h = [...h].map((x) => x + x).join('');
+    const n = (i: number) => parseInt(h.slice(i, i + 2), 16);
+    return { r: n(0), g: n(2), b: n(4), a: h.length === 8 ? n(6) / 255 : 1 };
+  }
+  m = /^rgba?\((.+)\)$/.exec(s);
   if (m) {
     const [r = 0, g = 0, b = 0, a = 1] = nums(m[1]!);
     return { r, g, b, a };
