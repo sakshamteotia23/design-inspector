@@ -4,17 +4,23 @@ import type { TypeInfo } from '@/core/typography';
 import type { BoxInfo, Segment } from '@/core/box';
 import type { ColorInfo } from '@/core/contrast';
 import type { RawStyles } from '@/core/tokens';
+import type { LayoutInfo } from '@/core/layout';
+import type { HighlightQuery } from '@/core/audit';
 
-export type InspectMode = 'box' | 'measure' | 'type' | 'color';
+export type InspectMode = 'box' | 'measure' | 'type' | 'color' | 'layout';
+
+/** Copyable code for the picked element. */
+export interface Code { css: string; tailwind: string; svg?: string }
 
 export interface MeasureInfo { a: string; b: string; segments: Segment[] }
 
 /** What the user pinned on the page, by mode. */
 export type Pick =
-  | { kind: 'box'; info: BoxInfo }
+  | { kind: 'box'; info: BoxInfo; code: Code }
   | { kind: 'measure'; info: MeasureInfo }
-  | { kind: 'type'; info: TypeInfo }
-  | { kind: 'color'; info: ColorInfo };
+  | { kind: 'type'; info: TypeInfo; code: Code }
+  | { kind: 'color'; info: ColorInfo; code: Code }
+  | { kind: 'layout'; info: LayoutInfo; code: Code };
 
 /** What the collector must look up; derived from the rules by `requirements()`. */
 export interface CollectRequest {
@@ -42,6 +48,9 @@ export type Msg =
   | { type: 'inspect:mode'; mode: InspectMode | null }
   // Token Extractor: panel -> background -> content; content answers with raw style usage.
   | { type: 'tokens:collect'; windowId: number }
-  | { type: 'content:styles' };
+  | { type: 'content:styles' }
+  // Audit: highlight matching elements on the page (null clears).
+  | { type: 'audit:highlight'; windowId: number; query: HighlightQuery | null }
+  | { type: 'content:highlight'; query: HighlightQuery | null };
 
 export type StylesResult = { ok: true; raw: RawStyles } | { ok: false; error: string };

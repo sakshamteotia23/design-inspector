@@ -51,13 +51,14 @@ export default defineBackground(() => {
         .then(sendResponse);
       return true; // async response
     }
-    if (msg.type === 'tokens:collect') {
+    if (msg.type === 'tokens:collect' || msg.type === 'audit:highlight') {
+      const forward: Msg = msg.type === 'tokens:collect' ? { type: 'content:styles' } : { type: 'content:highlight', query: msg.query };
       browser.tabs
         .query({ active: true, windowId: msg.windowId })
         .then(async ([tab]) => {
           if (tab?.id === undefined) return fail('No active tab');
           await inject(tab.id);
-          return browser.tabs.sendMessage(tab.id, { type: 'content:styles' } satisfies Msg);
+          return browser.tabs.sendMessage(tab.id, forward);
         })
         .catch((e: unknown) => fail(e instanceof Error ? e.message : String(e)))
         .then(sendResponse);
