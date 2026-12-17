@@ -32,6 +32,17 @@ export default defineBackground(() => {
     if (tab?.id !== undefined) void inject(tab.id).catch(() => {});
   });
 
+  // The panel holds a port open; when it closes, stop any inspector overlay left on the page.
+  browser.runtime.onConnect.addListener((port) => {
+    const m = /^panel:(\d+)$/.exec(port.name);
+    if (!m) return;
+    port.onDisconnect.addListener(() => {
+      void browser.tabs.query({ active: true, windowId: Number(m[1]) }).then(([tab]) => {
+        if (tab?.id !== undefined) void browser.tabs.sendMessage(tab.id, { type: 'content:inspect', mode: null } satisfies Msg).catch(() => {});
+      });
+    });
+  });
+
   browser.runtime.onMessage.addListener((msg: Msg, _sender, sendResponse) => {
     if (msg.type === 'stack:scan') {
       browser.tabs
@@ -39,6 +50,19 @@ export default defineBackground(() => {
         .then(([tab]) => (tab?.id !== undefined ? scan(tab.id, msg.req) : fail('No active tab')))
         .then(sendResponse);
       return true; // async response
+    }
+    if (msg.type === 'inspect:start' || msg.type === 'inspect:stop') {
+      const mode = msg.type === 'inspect:start' ? msg.mode : null;
+      browser.tabs
+        .query({ active: true, windowId: msg.windowId })
+        .then(async ([tab]) => {
+          if (tab?.id === undefined) return fail('No active tab');
+          if (mode) await inject(tab.id);
+          return browser.tabs.sendMessage(tab.id, { type: 'content:inspect', mode } satisfies Msg);
+        })
+        .catch((e: unknown) => fail(e instanceof Error ? e.message : String(e)))
+        .then(sendResponse);
+      return true;
     }
   });
 });

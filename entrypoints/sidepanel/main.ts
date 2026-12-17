@@ -1,4 +1,5 @@
 import type { Msg, ScanResult } from '@/utils/messages';
+import type { TypeInfo } from '@/core/typography';
 import { detect, requirements, type Detection, type Rule } from '@/core/detect';
 import stackRules from '@/core/stack-rules.json';
 
@@ -86,34 +87,120 @@ async function scan() {
   render(found);
 }
 
+// ---------- Tabs ----------
+type Tab = 'type' | 'stack';
+let scanned = false;
+
+function showTab(tab: Tab) {
+  for (const b of document.querySelectorAll<HTMLButtonElement>('.tab')) b.setAttribute('aria-selected', String(b.dataset.tab === tab));
+  $('#tab-type').hidden = tab !== 'type';
+  $('#tab-stack').hidden = tab !== 'stack';
+  if (tab === 'stack' && !scanned) { scanned = true; void scan(); }
+}
+
+// ---------- Type inspector ----------
+const typeStatus = $<HTMLParagraphElement>('#type-status');
+const typeResults = $<HTMLElement>('#type-results');
+const typeToggle = $<HTMLButtonElement>('#type-toggle');
+let inspecting = false;
+
+function setInspecting(on: boolean, note?: string) {
+  inspecting = on;
+  typeToggle.firstChild!.textContent = on ? 'Stop ' : 'Start ';
+  typeStatus.dataset.state = note ? 'error' : on ? 'on' : '';
+  typeStatus.textContent = note ?? (on ? 'Hover text on the page · click to pin · Esc to exit' : 'Press T, then hover text on the page.');
+}
+
+async function toggleInspect(force?: boolean) {
+  if (windowId === undefined) return;
+  const on = force ?? !inspecting;
+  const res = await browser.runtime
+    .sendMessage((on ? { type: 'inspect:start', windowId, mode: 'type' } : { type: 'inspect:stop', windowId }) satisfies Msg)
+    .catch(() => null);
+  if (on && !res?.ok) return setInspecting(false, `Can't inspect this tab. Open a web page, then ${hint}.`);
+  setInspecting(on);
+}
+
+function copyable(value: string) {
+  const b = el('button', { type: 'button', title: 'Copy', textContent: value });
+  b.addEventListener('click', () => {
+    void navigator.clipboard.writeText(value).then(() => {
+      b.textContent = 'Copied';
+      setTimeout(() => (b.textContent = value), 900);
+    });
+  });
+  return b;
+}
+
+function renderType(t: TypeInfo) {
+  const sample = el('p', { className: 'sample', textContent: t.text || `<${t.tag}>` });
+  sample.style.cssText = `font-family:${t.stack};font-weight:${t.weight.split(' ')[0]};font-style:${t.style};color:${t.colorHex}`;
+  const swatch = el('span', { className: 'swatch' });
+  swatch.style.background = t.colorHex;
+  const rows: [string, (Node | string)[]][] = [
+    ['Font', [copyable(t.family), ' ', el('span', { className: 'src', textContent: `(${t.source})` })]],
+    ['Weight', [copyable(t.weight)]],
+    ['Size', [copyable(t.size)]],
+    ['Line height', [copyable(t.lineHeight)]],
+    ['Letter spacing', [copyable(t.letterSpacing)]],
+    ['Colour', [swatch, copyable(t.colorHex)]],
+    ['', [copyable(t.colorOklch)]],
+    ['Style', [t.style]],
+    ['Transform', [t.transform]],
+    ['Stack', [copyable(t.stack)]],
+    ['Element', [`<${t.tag}>`]],
+  ];
+  const table = el('table', { className: 'props' },
+    ...rows.map(([k, v]) => el('tr', {}, el('th', { scope: 'row', textContent: k }), el('td', {}, ...v))));
+  typeResults.replaceChildren(sample, table);
+}
+
+// ---------- Init ----------
 async function init() {
   const shortcut = await getShortcut();
   $('#shortcut').textContent = shortcut || 'No shortcut';
   if (shortcut) hint = `press ${shortcut} or click the toolbar icon`;
 
   windowId = (await browser.windows.getCurrent()).id;
+  browser.runtime.connect({ name: `panel:${windowId}` }); // lets the background clean up when the panel closes
 
   browser.runtime.onMessage.addListener((msg: Msg) => {
     // Chromium has no native toggle: the shortcut re-sends "open", so an already-open panel closes itself.
     if (msg.type === 'panel:toggle' && msg.windowId === windowId && performance.now() - openedAt > 500) {
-      window.close();
+      void toggleInspect(false).finally(() => window.close());
+    } else if (msg.type === 'inspect:picked') {
+      renderType(msg.info);
+    } else if (msg.type === 'inspect:stopped') {
+      setInspecting(false);
     }
   });
 
-  // Follow the user: rescan when they switch tabs or a page finishes loading.
+  // Follow the user: on tab switch or page load, stop inspecting & rescan if the Stack tab was used.
   browser.tabs.onActivated.addListener((info) => {
-    if (info.windowId === windowId) void scan();
+    if (info.windowId !== windowId) return;
+    setInspecting(false);
+    if (scanned) void scan();
   });
   browser.tabs.onUpdated.addListener((_id, change, tab) => {
-    if (change.status === 'complete' && tab.active && tab.windowId === windowId) void scan();
+    if (change.status !== 'complete' || !tab.active || tab.windowId !== windowId) return;
+    setInspecting(false);
+    if (scanned) void scan();
   });
 
+  for (const b of document.querySelectorAll<HTMLButtonElement>('.tab')) b.addEventListener('click', () => showTab(b.dataset.tab as Tab));
   rescanBtn.addEventListener('click', () => void scan());
+  typeToggle.addEventListener('click', () => void toggleInspect());
+
   document.addEventListener('keydown', (e) => {
-    if (e.key.toLowerCase() === 'r' && !e.metaKey && !e.ctrlKey && !e.altKey) void scan();
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    const k = e.key.toLowerCase();
+    if (k === 't') { showTab('type'); void toggleInspect(); }
+    else if (k === 's') showTab('stack');
+    else if (k === 'r' && !$('#tab-stack').hidden) void scan();
+    else if (e.key === 'Escape' && inspecting) void toggleInspect(false);
   });
 
-  void scan();
+  showTab('type');
 }
 
 void init();
