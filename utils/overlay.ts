@@ -24,12 +24,15 @@ div { position: fixed; pointer-events: none; box-sizing: border-box; display: no
 .line { background: oklch(0.62 0.25 15); }
 .container { outline: 2px solid oklch(0.6 0.22 300); background: oklch(0.6 0.22 300 / 0.06); }
 .child { outline: 1px dashed oklch(0.6 0.22 300); background: oklch(0.6 0.22 300 / 0.1); }
-.label { padding: 1px 4px; border-radius: 3px; font: 11px/1.3 ui-monospace, SFMono-Regular, Menlo, monospace;
-  color: #fff; background: oklch(0.62 0.25 15); white-space: nowrap; }
-.tip { max-width: 420px; padding: 4px 8px; border-radius: 4px; font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
-  color: #fff; background: oklch(0.25 0.02 260 / 0.95); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.hint { right: 12px; bottom: 12px; padding: 4px 8px; border-radius: 4px; font: 12px/1.4 system-ui, sans-serif;
-  color: #fff; background: oklch(0.25 0.02 260 / 0.9); display: block; }
+.label { padding: 1px 4px; border-radius: 4px; font: 600 11px/1.3 ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-variant-numeric: tabular-nums; color: #fff; background: oklch(0.62 0.25 15); white-space: nowrap; }
+.tip { max-width: 420px; padding: 6px 10px; border-radius: 6px; font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-variant-numeric: tabular-nums; font-variant-ligatures: none; color: oklch(0.96 0 0); background: oklch(0.22 0.01 260 / 0.96);
+  box-shadow: 0 4px 16px oklch(0 0 0 / 0.18); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hint { right: 12px; bottom: 12px; padding: 6px 12px; border-radius: 999px; font: 500 12px/1.4 system-ui, -apple-system, sans-serif;
+  color: #fff; background: oklch(0.22 0.01 260 / 0.94); box-shadow: 0 4px 16px oklch(0 0 0 / 0.18); display: block; }
+.hint::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 999px;
+  background: oklch(0.72 0.15 150); vertical-align: 0; }
 `;
 
 const HINTS: Record<InspectMode, string> = {

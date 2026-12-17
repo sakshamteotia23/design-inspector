@@ -45,6 +45,7 @@
 - **Done when:** an engineer uses it in a design QA review
 
 ## Phase 5: Team rollout (S)
+- [x] UI polish: token-based panel styles (type, spacing, colour, light/dark), bundled Inter & JetBrains Mono, restyled overlay tooltip
 - [ ] Distribute unpacked/self-hosted; collect feedback for 2 weeks
 - [ ] Success metrics: replaces ≥3 extensions; any value in ≤2 keystrokes
 
