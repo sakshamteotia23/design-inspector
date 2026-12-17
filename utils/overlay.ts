@@ -1,57 +1,136 @@
-// Hover overlay in its own shadow root: page CSS can't leak in or out, and the page layout is untouched
-// (one fixed, pointer-events:none host appended to <html>).
-import { describeType, type TypeInfo } from '@/core/typography';
+// Inspector overlay in its own closed shadow root: page CSS can't leak in or out, and the page layout
+// is untouched (one fixed, pointer-events:none host appended to <html>).
+// Modes: box (I), measure (M), type (T), colour (C). Esc exits.
+import { describeBox, measure, type Rect, type Sides } from '@/core/box';
+import { describeColor } from '@/core/contrast';
+import { describeType } from '@/core/typography';
+import type { InspectMode, Pick } from '@/utils/messages';
 import { readType } from '@/utils/fonts';
+import { readBox, readColor } from '@/utils/read';
 
-export type Mode = 'type';
-
+const BLUE = 'oklch(0.65 0.2 255';
 const CSS = `
 :host { all: initial; }
-.box { position: fixed; pointer-events: none; outline: 1px solid oklch(0.65 0.2 255); background: oklch(0.65 0.2 255 / 0.08); display: none; }
-.box.pinned { outline: 2px solid oklch(0.65 0.2 150); background: oklch(0.65 0.2 150 / 0.08); }
-.tip { position: fixed; pointer-events: none; display: none; max-width: 360px; padding: 4px 8px; border-radius: 4px;
-  font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; color: #fff; background: oklch(0.25 0.02 260 / 0.95);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.hint { position: fixed; right: 12px; bottom: 12px; pointer-events: none; padding: 4px 8px; border-radius: 4px;
-  font: 12px/1.4 system-ui, sans-serif; color: #fff; background: oklch(0.25 0.02 260 / 0.9); }
+div { position: fixed; pointer-events: none; box-sizing: border-box; display: none; }
+.outline { outline: 1px solid ${BLUE}); background: ${BLUE} / 0.08); }
+.pinned { outline: 2px solid oklch(0.65 0.2 150); background: oklch(0.65 0.2 150 / 0.08); }
+.ring { border-style: solid; background: transparent; }
+.margin { border-color: oklch(0.8 0.12 60 / 0.55); }
+.border { border-color: oklch(0.88 0.14 95 / 0.65); }
+.padding { border-color: oklch(0.8 0.13 145 / 0.55); }
+.content { background: ${BLUE} / 0.35); }
+.line { background: oklch(0.62 0.25 15); }
+.label { padding: 1px 4px; border-radius: 3px; font: 11px/1.3 ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: #fff; background: oklch(0.62 0.25 15); white-space: nowrap; }
+.tip { max-width: 420px; padding: 4px 8px; border-radius: 4px; font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: #fff; background: oklch(0.25 0.02 260 / 0.95); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hint { right: 12px; bottom: 12px; padding: 4px 8px; border-radius: 4px; font: 12px/1.4 system-ui, sans-serif;
+  color: #fff; background: oklch(0.25 0.02 260 / 0.9); display: block; }
 `;
 
+const HINTS: Record<InspectMode, string> = {
+  box: 'Box model · click to pin',
+  measure: 'Measure · click 1st element, then hover or click a 2nd',
+  type: 'Type · click to pin',
+  color: 'Colour & contrast · click to pin',
+};
+const KEYS: Record<string, InspectMode> = { i: 'box', m: 'measure', t: 'type', c: 'color' };
+
 export interface OverlayCallbacks {
-  onPick(info: TypeInfo): void;
-  onStop(): void;
+  onPick(pick: Pick): void;
+  onMode(mode: InspectMode | null): void;
 }
 
 export function createOverlay(cb: OverlayCallbacks) {
   const host = document.createElement('design-inspector-overlay');
   host.style.cssText = 'position:fixed;inset:0;z-index:2147483647;pointer-events:none;';
   const root = host.attachShadow({ mode: 'closed' });
-  const div = (className: string, text = '') => Object.assign(document.createElement('div'), { className, textContent: text });
+  const div = (className: string) => Object.assign(document.createElement('div'), { className });
   const style = document.createElement('style');
   style.textContent = CSS;
-  const hoverBox = div('box');
-  const pinBox = div('box pinned');
+  const outline = div('outline');
+  const pinBox = div('pinned');
+  const rings = { margin: div('ring margin'), border: div('ring border'), padding: div('ring padding'), content: div('content') };
   const tip = div('tip');
-  root.append(style, hoverBox, pinBox, tip, div('hint', 'Type mode · click to pin · Esc to exit'));
+  const hint = div('hint');
+  const lines = document.createElement('section'); // measure lines & labels
+  root.append(style, rings.margin, rings.border, rings.padding, rings.content, outline, pinBox, lines, tip, hint);
 
-  let active = false;
+  let mode: InspectMode | null = null;
   let hovered: Element | null = null;
   let pinned: Element | null = null;
   let frame = 0;
 
-  const place = (box: HTMLDivElement, el: Element | null) => {
-    if (!el || !el.isConnected) { box.style.display = 'none'; return; }
-    const r = el.getBoundingClientRect();
-    Object.assign(box.style, { display: 'block', left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` });
-  };
+  const show = (d: HTMLElement, r: Rect, extra: Partial<CSSStyleDeclaration> = {}) =>
+    Object.assign(d.style, { display: 'block', left: `${r.left}px`, top: `${r.top}px`, width: `${Math.max(0, r.width)}px`, height: `${Math.max(0, r.height)}px`, ...extra });
+  const hide = (...ds: HTMLElement[]) => ds.forEach((d) => (d.style.display = 'none'));
+  const rectOf = (el: Element): Rect => { const r = el.getBoundingClientRect(); return { left: r.left, top: r.top, width: r.width, height: r.height }; };
+  const grow = (r: Rect, s: Sides, sign: 1 | -1): Rect => ({
+    left: r.left - sign * s.left, top: r.top - sign * s.top,
+    width: r.width + sign * (s.left + s.right), height: r.height + sign * (s.top + s.bottom),
+  });
+  const widths = (s: Sides) => `${s.top}px ${s.right}px ${s.bottom}px ${s.left}px`;
+  const pos = (s: Sides): Sides => ({ top: Math.max(0, s.top), right: Math.max(0, s.right), bottom: Math.max(0, s.bottom), left: Math.max(0, s.left) });
 
-  const showTip = (el: Element) => {
-    tip.textContent = describeType(readType(el)).short;
+  function drawBoxModel(el: Element) {
+    const b = readBox(el);
+    const m = pos(b.margin);
+    show(rings.margin, grow(b.rect, m, 1), { borderWidth: widths(m) });
+    show(rings.border, b.rect, { borderWidth: widths(b.border) });
+    const paddingBox = grow(b.rect, b.border, -1);
+    show(rings.padding, paddingBox, { borderWidth: widths(b.padding) });
+    show(rings.content, grow(paddingBox, b.padding, -1));
+  }
+
+  function drawMeasure(a: Element, b: Element) {
+    lines.replaceChildren();
+    for (const s of measure(rectOf(a), rectOf(b))) {
+      const line = div('line');
+      const horizontal = s.y1 === s.y2;
+      show(line, horizontal
+        ? { left: Math.min(s.x1, s.x2), top: s.y1, width: Math.abs(s.x2 - s.x1), height: 1 }
+        : { left: s.x1, top: Math.min(s.y1, s.y2), width: 1, height: Math.abs(s.y2 - s.y1) });
+      const label = div('label');
+      label.textContent = `${s.value}`;
+      Object.assign(label.style, { display: 'block', left: `${(s.x1 + s.x2) / 2 + (horizontal ? -12 : 4)}px`, top: `${(s.y1 + s.y2) / 2 + (horizontal ? 4 : -8)}px` });
+      lines.append(line, label);
+    }
+    show(outline, rectOf(b));
+  }
+
+  function summary(el: Element): string {
+    switch (mode) {
+      case 'type': return describeType(readType(el)).short;
+      case 'color': return describeColor(readColor(el)).short;
+      default: return describeBox(readBox(el)).short;
+    }
+  }
+
+  function showTip(el: Element) {
+    tip.textContent = summary(el);
     tip.style.display = 'block';
     const r = el.getBoundingClientRect();
-    const below = r.bottom + 6 + 24 < innerHeight;
+    const below = r.bottom + 30 < innerHeight;
     tip.style.left = `${Math.max(4, Math.min(r.left, innerWidth - tip.offsetWidth - 4))}px`;
     tip.style.top = `${below ? r.bottom + 6 : Math.max(4, r.top - 30)}px`;
-  };
+  }
+
+  function redraw() {
+    hide(outline, pinBox, rings.margin, rings.border, rings.padding, rings.content, tip);
+    lines.replaceChildren();
+    if (!mode) return;
+    if (mode === 'measure') {
+      if (pinned?.isConnected) show(pinBox, rectOf(pinned));
+      if (pinned?.isConnected && hovered?.isConnected && hovered !== pinned) drawMeasure(pinned, hovered);
+      else if (hovered?.isConnected) { show(outline, rectOf(hovered)); showTip(hovered); }
+      return;
+    }
+    if (pinned?.isConnected) show(pinBox, rectOf(pinned));
+    if (!hovered?.isConnected) return;
+    if (mode === 'box') drawBoxModel(hovered);
+    else show(outline, rectOf(hovered));
+    showTip(hovered);
+  }
 
   const targetAt = (x: number, y: number): Element | null => {
     const el = document.elementFromPoint(x, y);
@@ -64,49 +143,70 @@ export function createOverlay(cb: OverlayCallbacks) {
       const el = targetAt(e.clientX, e.clientY);
       if (!el || el === hovered) return;
       hovered = el;
-      place(hoverBox, el);
-      showTip(el);
+      redraw();
     });
   };
 
   const block = (e: Event) => { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); };
 
+  function pick(el: Element): Pick {
+    switch (mode) {
+      case 'type': return { kind: 'type', info: describeType(readType(el)) };
+      case 'color': return { kind: 'color', info: describeColor(readColor(el)) };
+      default: return { kind: 'box', info: describeBox(readBox(el)) };
+    }
+  }
+
   const onClick = (e: MouseEvent) => {
     block(e);
     const el = targetAt(e.clientX, e.clientY);
-    if (!el) return;
-    pinned = el;
-    place(pinBox, el);
-    cb.onPick(describeType(readType(el)));
+    if (!el || !mode) return;
+    if (mode === 'measure') {
+      if (pinned && pinned !== el) {
+        const a = describeBox(readBox(pinned));
+        const b = describeBox(readBox(el));
+        cb.onPick({ kind: 'measure', info: { a: a.label, b: b.label, segments: measure(a.rect, b.rect) } });
+        pinned = null; // next click starts a new measurement
+      } else {
+        pinned = el;
+      }
+    } else {
+      pinned = el;
+      cb.onPick(pick(el));
+    }
+    redraw();
   };
 
   const onKey = (e: KeyboardEvent) => {
-    if (e.key === 'Escape') { block(e); stop(); }
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key === 'Escape') { block(e); stop(); return; }
+    const next = KEYS[e.key.toLowerCase()];
+    if (next && !e.shiftKey) { block(e); start(next); }
   };
 
-  const onScroll = () => {
-    place(hoverBox, hovered);
-    place(pinBox, pinned);
-    if (hovered) showTip(hovered);
-  };
-
+  const onScroll = () => redraw();
   const swallow = ['mousedown', 'mouseup', 'pointerdown', 'pointerup', 'auxclick', 'dblclick', 'contextmenu'] as const;
 
-  function start(_mode: Mode) {
-    if (active) return;
-    active = true;
-    document.documentElement.append(host);
-    addEventListener('mousemove', onMove, true);
-    addEventListener('click', onClick, true);
-    addEventListener('keydown', onKey, true);
-    addEventListener('scroll', onScroll, true);
-    addEventListener('resize', onScroll);
-    for (const t of swallow) addEventListener(t, block, true);
+  function start(next: InspectMode) {
+    if (!mode) {
+      document.documentElement.append(host);
+      addEventListener('mousemove', onMove, true);
+      addEventListener('click', onClick, true);
+      addEventListener('keydown', onKey, true);
+      addEventListener('scroll', onScroll, true);
+      addEventListener('resize', onScroll);
+      for (const t of swallow) addEventListener(t, block, true);
+    }
+    if (mode !== next) pinned = null;
+    mode = next;
+    hint.textContent = `${HINTS[next]} · I M T C switch · Esc exits`;
+    redraw();
+    cb.onMode(mode);
   }
 
   function stop() {
-    if (!active) return;
-    active = false;
+    if (!mode) return;
+    mode = null;
     cancelAnimationFrame(frame);
     removeEventListener('mousemove', onMove, true);
     removeEventListener('click', onClick, true);
@@ -116,8 +216,8 @@ export function createOverlay(cb: OverlayCallbacks) {
     for (const t of swallow) removeEventListener(t, block, true);
     host.remove();
     hovered = pinned = null;
-    cb.onStop();
+    cb.onMode(null);
   }
 
-  return { start, stop, get active() { return active; } };
+  return { start, stop, get mode() { return mode; } };
 }

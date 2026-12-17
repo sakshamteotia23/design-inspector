@@ -1,6 +1,6 @@
 # Plan
 
-**Status:** Phases 0–1 built (Stack tab live; rule tuning ongoing). Phase 2 started: hover overlay & Type mode done.
+**Status:** Phases 0–1 done. Phase 2 inspector built (box, measure, type, colour & contrast); daily-use check pending.
 
 ## Done
 - [x] Product brief & locked decisions (see CLAUDE.md)
@@ -24,11 +24,11 @@
 
 ## Phase 2: Inspector (M)
 - [x] Shadow-root overlay (hover outline, click to pin)
-- [ ] Hover box model (margin, border, padding, size)
-- [ ] Measure distance between 2 elements
+- [x] Hover box model (margin, border, padding, size)
+- [x] Measure distance between 2 elements
 - [x] Typography: rendered family, weight, size, line-height, letter-spacing, colour (hex + OKLCH)
-- [ ] Colour: eyedropper + text/background contrast ratio
-- [ ] Shortcuts `I M T C L`, `Esc` exits
+- [x] Colour: eyedropper (Chromium only; Firefox lacks the EyeDropper API) + text/background contrast ratio
+- [x] Shortcuts `I M T C`, `Esc` exits (`L` layout moves to Phase 4 with the layout tools)
 - **Done when:** it replaces WhatFont & the ruler extension in daily use
 
 ## Phase 3: Token Extractor (L)

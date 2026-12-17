@@ -68,3 +68,26 @@ export function formatOklch(o: Oklch): string {
   const alpha = o.a < 1 ? ` / ${+o.a.toFixed(2)}` : '';
   return `oklch(${+(o.l * 100).toFixed(1)}% ${+o.c.toFixed(3)} ${+o.h.toFixed(1)}${alpha})`;
 }
+
+// ---------- Contrast (WCAG 2.x) ----------
+
+/** Paints `top` over an opaque `bottom` (alpha compositing). */
+export function composite(top: Rgba, bottom: Rgba): Rgba {
+  const a = top.a;
+  return {
+    r: top.r * a + bottom.r * (1 - a),
+    g: top.g * a + bottom.g * (1 - a),
+    b: top.b * a + bottom.b * (1 - a),
+    a: 1,
+  };
+}
+
+export function luminance({ r, g, b }: Rgba): number {
+  const [lr, lg, lb] = [r, g, b].map((v) => toLinear(v / 255)) as [number, number, number];
+  return 0.2126 * lr + 0.7152 * lg + 0.0722 * lb;
+}
+
+export function contrastRatio(fg: Rgba, bg: Rgba): number {
+  const [hi, lo] = [luminance(fg), luminance(bg)].sort((x, y) => y - x) as [number, number];
+  return (hi + 0.05) / (lo + 0.05);
+}
