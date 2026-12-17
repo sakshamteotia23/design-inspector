@@ -3,6 +3,7 @@
 import type { Msg } from '@/utils/messages';
 import { collect } from '@/utils/collect';
 import { createOverlay } from '@/utils/overlay';
+import { collectStyles } from '@/utils/styles';
 
 declare global {
   interface Window { __designInspector?: boolean }
@@ -26,6 +27,8 @@ export default defineContentScript({
         sendResponse({ type: 'content:status', ok: true, url: location.href, title: document.title } satisfies Msg);
       } else if (msg.type === 'content:collect') {
         sendResponse(collect(msg.req, msg.globals));
+      } else if (msg.type === 'content:styles') {
+        sendResponse({ ok: true, raw: collectStyles() });
       } else if (msg.type === 'content:inspect') {
         if (msg.mode) overlay.start(msg.mode);
         else overlay.stop();

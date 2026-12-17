@@ -51,6 +51,18 @@ export default defineBackground(() => {
         .then(sendResponse);
       return true; // async response
     }
+    if (msg.type === 'tokens:collect') {
+      browser.tabs
+        .query({ active: true, windowId: msg.windowId })
+        .then(async ([tab]) => {
+          if (tab?.id === undefined) return fail('No active tab');
+          await inject(tab.id);
+          return browser.tabs.sendMessage(tab.id, { type: 'content:styles' } satisfies Msg);
+        })
+        .catch((e: unknown) => fail(e instanceof Error ? e.message : String(e)))
+        .then(sendResponse);
+      return true;
+    }
     if (msg.type === 'inspect:start' || msg.type === 'inspect:stop') {
       const mode = msg.type === 'inspect:start' ? msg.mode : null;
       browser.tabs

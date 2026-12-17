@@ -1,6 +1,6 @@
 # Plan
 
-**Status:** Phases 0–1 done. Phase 2 inspector built (box, measure, type, colour & contrast); daily-use check pending.
+**Status:** Phases 0–2 done. Phase 3 Token Extractor built; matches Bootstrap 5.3 on a local fixture, live-site check pending.
 
 ## Done
 - [x] Product brief & locked decisions (see CLAUDE.md)
@@ -32,10 +32,10 @@
 - **Done when:** it replaces WhatFont & the ruler extension in daily use
 
 ## Phase 3: Token Extractor (L)
-- [ ] Collect computed styles of visible elements; read existing CSS custom properties first
-- [ ] Clustering in a Web Worker (`core/`): colours (merge near-duplicates, group by role), spacing base unit & scale, type ramp, radius, shadows, breakpoints
-- [ ] Review panel: tokens with usage counts & editable names
-- [ ] Export: W3C Design Tokens JSON, CSS variables, Tailwind config
+- [x] Collect computed styles of visible elements; read existing CSS custom properties first
+- [x] Clustering in a Web Worker (`core/`): colours (merge near-duplicates, group by role), spacing base unit & scale, type ramp, radius, shadows, breakpoints
+- [x] Review panel: tokens with usage counts & editable names
+- [x] Export: W3C Design Tokens JSON, CSS variables, Tailwind config (v4 `@theme` & v3 config)
 - **Done when:** extracted tokens for a known system (e.g. getbootstrap.com) match its real values
 
 ## Phase 4: Summary, audit & copy (M)
