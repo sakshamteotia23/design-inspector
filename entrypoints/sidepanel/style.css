@@ -67,3 +67,28 @@ ul { list-style: none; margin: 0; padding: 0; }
 .props td button:hover { text-decoration: underline; }
 .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; border: 1px solid var(--line); }
 .src { color: var(--muted); font-family: system-ui, sans-serif; }
+
+/* Inspector tools */
+.modes { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 12px 0; }
+.mode[aria-pressed='true'] { background: oklch(0.6 0.15 250); border-color: transparent; color: #fff; }
+.mode[aria-pressed='true'] kbd { color: inherit; opacity: 0.8; }
+.pad { padding: 8px 12px; border-bottom: 1px solid var(--line); }
+.mono { font: 12px ui-monospace, monospace; }
+.props td button.copy { border: 0; padding: 0; font: inherit; text-align: left; white-space: normal; }
+.props td button.copy:hover { text-decoration: underline; }
+.contrast { font-size: 15px; }
+.badge { font: 11px ui-monospace, monospace; padding: 1px 6px; border-radius: 999px; color: #fff; }
+.badge.pass { background: var(--high); }
+.badge.fail { background: oklch(0.6 0.2 25); }
+
+/* Box model diagram */
+.bm { position: relative; border: 1px dashed color-mix(in oklch, currentColor 35%, transparent); padding: 4px 6px; text-align: center;
+  font: 11px ui-monospace, monospace; }
+.bm.margin { background: oklch(0.8 0.12 60 / 0.25); margin: 8px 0; }
+.bm.border { background: oklch(0.88 0.14 95 / 0.3); border-style: solid; }
+.bm.padding { background: oklch(0.8 0.13 145 / 0.25); }
+.bm.content { background: oklch(0.65 0.2 255 / 0.25); padding: 8px; flex: 1; }
+.bm-row { display: flex; align-items: center; gap: 6px; }
+.bm-label { position: absolute; left: 4px; top: 2px; font-size: 10px; color: var(--muted); }
+.bm-t, .bm-b { display: block; }
+.bm-row > .bm { flex: 1; margin: 0; }

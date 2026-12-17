@@ -17,8 +17,8 @@ export default defineContentScript({
 
     const send = (msg: Msg) => void browser.runtime.sendMessage(msg).catch(() => {}); // panel may be closed
     const overlay = createOverlay({
-      onPick: (info) => send({ type: 'inspect:picked', info }),
-      onStop: () => send({ type: 'inspect:stopped' }),
+      onPick: (pick) => send({ type: 'inspect:picked', pick }),
+      onMode: (mode) => send({ type: 'inspect:mode', mode }),
     });
 
     browser.runtime.onMessage.addListener((msg: Msg, _sender, sendResponse) => {
