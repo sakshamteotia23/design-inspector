@@ -1,6 +1,6 @@
 # Plan
 
-**Status:** Phase 0 done (verified in Chrome). Phase 1 Stack tab built; tuning on test sites pending.
+**Status:** Phases 0–1 built (Stack tab live; rule tuning ongoing). Phase 2 started: hover overlay & Type mode done.
 
 ## Done
 - [x] Product brief & locked decisions (see CLAUDE.md)
@@ -23,9 +23,10 @@
 - **Done when:** detection on all test sites matches manual verification
 
 ## Phase 2: Inspector (M)
-- [ ] Shadow-root overlay; hover box model (margin, border, padding, size)
+- [x] Shadow-root overlay (hover outline, click to pin)
+- [ ] Hover box model (margin, border, padding, size)
 - [ ] Measure distance between 2 elements
-- [ ] Typography: family, weight, size, line-height, letter-spacing
+- [x] Typography: rendered family, weight, size, line-height, letter-spacing, colour (hex + OKLCH)
 - [ ] Colour: eyedropper + text/background contrast ratio
 - [ ] Shortcuts `I M T C L`, `Esc` exits
 - **Done when:** it replaces WhatFont & the ruler extension in daily use
