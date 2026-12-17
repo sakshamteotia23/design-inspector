@@ -1,0 +1,36 @@
+# Push a tag like v0.1.0 to build both browsers & attach the zips to a GitHub Release.
+# Firefox signing (unlisted, for permanent installs) runs only if AMO_JWT_ISSUER & AMO_JWT_SECRET secrets exist.
+name: Release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      AMO_JWT_ISSUER: ${{ secrets.AMO_JWT_ISSUER }}
+      AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npm run zip && npm run zip:firefox
+      - name: Sign Firefox build (unlisted)
+        if: env.AMO_JWT_ISSUER != '' && env.AMO_JWT_SECRET != ''
+        run: |
+          npx --yes web-ext sign --channel=unlisted \
+            --source-dir=.output/firefox-mv3 --artifacts-dir=.output/signed \
+            --api-key="$AMO_JWT_ISSUER" --api-secret="$AMO_JWT_SECRET"
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          shopt -s nullglob
+          gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --generate-notes \
+            .output/*-chrome.zip .output/*-firefox.zip .output/signed/*.xpi
