@@ -1,6 +1,6 @@
 # Plan
 
-**Status:** Phase 0 verified in Chrome (panel opens & connects via toolbar icon & shortcut). Firefox check pending. Rules, matcher & collector drafted (untested on live sites).
+**Status:** Phases 0–1 built (Stack tab live; rule tuning ongoing). Phase 2 started: hover overlay & Type mode done.
 
 ## Done
 - [x] Product brief & locked decisions (see CLAUDE.md)
@@ -17,15 +17,16 @@
 - **Done when:** an empty panel opens in both browsers via the shortcut
 
 ## Phase 1: Stack tab (S)
-- [ ] Wire `collect.ts` + MAIN-world `checkGlobals` + `detect.ts` into a "Stack" tab
-- [ ] Show results grouped by category, with confidence & evidence
+- [x] Wire `collect.ts` + MAIN-world `checkGlobals` + `detect.ts` into a "Stack" tab
+- [x] Show results grouped by category, with confidence & evidence
 - [ ] Run on the test sites below; tune weights; fix false positives & misses
 - **Done when:** detection on all test sites matches manual verification
 
 ## Phase 2: Inspector (M)
-- [ ] Shadow-root overlay; hover box model (margin, border, padding, size)
+- [x] Shadow-root overlay (hover outline, click to pin)
+- [ ] Hover box model (margin, border, padding, size)
 - [ ] Measure distance between 2 elements
-- [ ] Typography: family, weight, size, line-height, letter-spacing
+- [x] Typography: rendered family, weight, size, line-height, letter-spacing, colour (hex + OKLCH)
 - [ ] Colour: eyedropper + text/background contrast ratio
 - [ ] Shortcuts `I M T C L`, `Esc` exits
 - **Done when:** it replaces WhatFont & the ruler extension in daily use
