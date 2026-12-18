@@ -4,7 +4,10 @@
 import type { Region } from '@/core/shot';
 
 const HIDE_OWN = 'design-inspector-overlay, design-inspector-grid, design-inspector-highlight, design-inspector-palette, design-inspector-breakpoints { visibility: hidden !important; }';
-const MATTE = '[data-di-matte] { background: var(--di-matte) !important; background-image: none !important; box-shadow: none !important; }';
+// Matte: ancestors get a solid background & lose borders/shadows; everything beside the element (siblings of it &
+// of its ancestors, ancestors' pseudo-elements) is hidden, so neighbours can't bleed into the cut-out's edge pixels.
+const MATTE = `[data-di-matte] { background: var(--di-matte) !important; background-image: none !important; box-shadow: none !important; border-color: transparent !important; outline-color: transparent !important; }
+[data-di-matte] > :not([data-di-matte]):not([data-di-target]), [data-di-matte]::before, [data-di-matte]::after { visibility: hidden !important; }`;
 const NOFIXED = '[data-di-nofixed] { visibility: hidden !important; }';
 
 export interface ShotBegin { ok: true; region: Region; viewW: number; viewH: number; dpr: number; maxScroll: number }
@@ -40,6 +43,7 @@ export function createShooter() {
 
   function hideFixed(keep: (n: Element) => boolean) {
     for (const n of document.body?.querySelectorAll('*') ?? []) {
+      if (n.hasAttribute('data-di-nofixed')) continue;
       const p = getComputedStyle(n).position;
       if ((p === 'fixed' || p === 'sticky') && keep(n)) { n.setAttribute('data-di-nofixed', ''); marked.push(n); }
     }
@@ -47,30 +51,40 @@ export function createShooter() {
 
   /** Scrolls for one slice. After the first slice of a full page, fixed & sticky bars are hidden so they appear once. */
   async function scroll(y: number, index: number, kind: 'element' | 'page' | 'viewport'): Promise<{ scrollY: number }> {
-    if (kind === 'page' && index === 1) hideFixed(() => true);
+    if (kind === 'page' && index >= 1) hideFixed(() => true);
     if (kind !== 'viewport') window.scrollTo(0, y);
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); // let lazy content & layout settle
     await new Promise((r) => setTimeout(r, 120));
+    if (kind === 'page' && index >= 1) {
+      // Some headers only turn fixed/sticky once the page scrolls (a scroll listener swaps their class): check again.
+      hideFixed(() => true);
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    }
     return { scrollY: scrollY };
   }
 
   /** Puts a solid colour behind the element: on it & every ancestor up to <html>. null removes it. */
   async function setMatte(color: 'white' | 'black' | null) {
-    for (const n of document.querySelectorAll('[data-di-matte]')) n.removeAttribute('data-di-matte');
-    document.documentElement.style.removeProperty('--di-matte');
+    clearMatte();
     if (color && target) {
       document.documentElement.style.setProperty('--di-matte', color === 'white' ? '#ffffff' : '#000000');
+      target.setAttribute('data-di-target', '');
       for (let n = target.parentElement; n; n = n.parentElement) n.setAttribute('data-di-matte', '');
     }
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
     await new Promise((r) => setTimeout(r, 200)); // past most background-color transitions' first frames
   }
 
+  function clearMatte() {
+    for (const n of document.querySelectorAll('[data-di-matte]')) n.removeAttribute('data-di-matte');
+    target?.removeAttribute('data-di-target');
+    document.documentElement.style.removeProperty('--di-matte');
+  }
+
   function end() {
     for (const n of marked) n.removeAttribute('data-di-nofixed');
     marked.length = 0;
-    for (const n of document.querySelectorAll('[data-di-matte]')) n.removeAttribute('data-di-matte');
-    document.documentElement.style.removeProperty('--di-matte');
+    clearMatte();
     style?.remove();
     style = null;
     if (saved) {
