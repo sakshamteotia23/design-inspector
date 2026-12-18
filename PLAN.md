@@ -45,6 +45,7 @@
 - **Done when:** an engineer uses it in a design QA review
 
 ## Phase 5: Team rollout (S)
+- [x] UI polish: token-based panel styles (type, spacing, colour, light/dark), bundled Inter & JetBrains Mono, restyled overlay tooltip
 - [x] Distribution: icon, v0.1.0, INSTALL.md, tag-triggered release workflow (zips + optional unlisted-signed Firefox .xpi)
 - [x] Feedback channel: panel Feedback link + issue forms (feedback, bug) that ask the success-metric questions
 - [ ] Distribute to the team; collect feedback for 2 weeks
