@@ -35,13 +35,15 @@ export interface ColorInfo {
 export interface NamedColor { name: string; hex: string }
 
 export interface ContrastFix {
-  /** Nearest design-system colour (OKLab distance to the text colour, lightness weighted half) that passes on this background. */
+  /** Passing design-system colour closest in hue & chroma to the text colour (none if every passing token is a different hue). */
   token?: { name: string; hex: string; ratio: number };
   /** Same hue & chroma, lightness moved just far enough to pass. */
   adjusted: { hex: string; ratio: number };
 }
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
+/** Beyond this hue/chroma distance (OKLab a,b) a token is a different colour, not a fix: e.g. slate for amber text. */
+const TOKEN_DE = 0.08;
 
 /** Suggests the closest passing text colour: a design-system token if any passes, plus a lightness-only tweak. */
 export function suggestFix(fg: Rgba, bg: Rgba, target: number, tokens: NamedColor[] = []): ContrastFix {
@@ -53,10 +55,12 @@ export function suggestFix(fg: Rgba, bg: Rgba, target: number, tokens: NamedColo
     if (!c || c.a < 1) continue;
     const ratio = contrastRatio(c, bg);
     if (ratio < target) continue;
-    // Closest in hue & chroma first: the fix changes lightness, so lightness differences count half.
+    // The fix changes lightness, so only hue & chroma must stay close; lightness just breaks ties.
     const t2 = rgbToOklch(c);
-    const de = deltaE({ ...o, l: o.l / 2 }, { ...t2, l: t2.l / 2 });
-    if (de < best) { best = de; token = { name: t.name, hex: toHex(c), ratio: r2(ratio) }; }
+    const hueChroma = deltaE({ ...o, l: 0 }, { ...t2, l: 0 });
+    if (hueChroma > TOKEN_DE) continue;
+    const score = hueChroma + 0.25 * Math.abs(o.l - t2.l);
+    if (score < best) { best = score; token = { name: t.name, hex: toHex(c), ratio: r2(ratio) }; }
   }
   // Walk lightness up & down in small steps; keep whichever passes with the smaller change.
   let adjusted: ContrastFix['adjusted'] | null = null;
