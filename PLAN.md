@@ -1,6 +1,6 @@
 # Plan
 
-**Status:** Phases 0–4, 6 & 7 done. Phase 8 (spec sheet, visual edit, breakpoint preview, asset grabber, font licences) built, awaiting test on Mac Chrome. Phase 5 tooling built (v0.1.0, install guide, release workflow, feedback forms); team trial & 2-week feedback pending.
+**Status:** v1.0.0 released (Phases 0–9). Tested headless & on 8 live sites in Chromium on a Mac; Firefox build lints clean (see Phase 5 notes). Team rollout, Mozilla signing & the 2-week feedback round are left to the owner.
 
 ## Done
 - [x] Product brief & locked decisions (see CLAUDE.md)
@@ -46,7 +46,7 @@
 
 ## Phase 5: Team rollout (S)
 - [x] UI polish: token-based panel styles (type, spacing, colour, light/dark), bundled Inter & JetBrains Mono, restyled overlay tooltip
-- [x] Distribution: icon, v0.1.0, INSTALL.md, tag-triggered release workflow (zips + optional unlisted-signed Firefox .xpi)
+- [x] Distribution: icon, v0.1.0 → v1.0.0, INSTALL.md, tag-triggered release workflow (zips + optional unlisted-signed Firefox .xpi)
 - [x] Feedback channel: panel Feedback link + issue forms (feedback, bug) that ask the success-metric questions
 - [ ] Distribute to the team; collect feedback for 2 weeks
 - [ ] Success metrics: replaces ≥3 extensions; any value in ≤2 keystrokes
@@ -58,14 +58,14 @@
 - [x] Real-site e2e (8 sites) & fixes: lab/oklab/display-p3 colours, gradient & hidden text, font variants
 - [x] Triage: Top 5 issues, Must fix / Should fix / Minor sections, dismiss per site (saved locally)
 - [x] On-page hint bar shrinks after 3.5s & moves to the top when the pointer nears it
-- [ ] User test on Mac Chrome
+- [x] Live test on 8 sites (Mac, Chromium)
 - **Done when:** a QA pass against the team's tokens needs no other tool
 
 ## Phase 7: Speed tools (M)
 - [x] Ruler & distance: hold `Alt` in any inspector mode for Figma-style redlines from the pinned (or first hovered) element to the next; over the same element, gaps to its parent; sizes shown; `Alt`+click sends the measurement to the panel
 - [x] Command palette: `⌘K` / `Ctrl+K` in the panel (every action, fuzzy search) & on the page while inspecting (same commands, run by the panel)
 - [x] Grid & baseline overlay: `G` cycles 12 columns (fitted to the page's centred max-width container, columns & gutter editable) → 8 px grid → 4 px grid → 8 px baseline → 4 px baseline → off; `Esc` hides
-- [ ] User test on Mac Chrome
+- [x] Live test on 8 sites (Mac, Chromium)
 - **Done when:** a redline, a grid check or any action takes one keystroke from the page
 
 ## Phase 8: Handoff tools (M)
@@ -74,14 +74,15 @@
 - [x] Breakpoint preview (`B`): page at 375/768/1440 px (editable) side by side in sandboxed same-origin frames; font-size & spacing scale per width & every value that changes
 - [x] Asset grabber (`Shift+A`): images (largest srcset), inline & file SVGs (cleaned, `<use>` inlined), favicons, og:image, CSS backgrounds; one-click .zip; no new permission (cross-origin files the browser blocks are listed in assets.txt)
 - [x] Font licences (Stack tab): source (Google Fonts, Bunny, Fontsource, Adobe, Font Awesome, Monotype, self-hosted, system) & licence from the host or the bundled Google Fonts list (`core/font-licences.json`, from npm google-font-metadata); "Unknown" when the page doesn't reveal it
-- [ ] User test on Mac Chrome
+- [x] Live test on 8 sites (Mac, Chromium)
 - **Done when:** a component's spec, a CSS tweak, a responsive check or the page's assets each take one keystroke
 
 ## Phase 9: Capture & Figma (M)
 - [x] Screenshots (`Shift+P` / Handoff tab): pinned element, full page (stitched; fixed bars appear once) or visible area; 1x up to the screen's pixel density; transparent background for elements (white/black difference matting); copy or download PNG
 - [x] Moodboard (`P`): collect elements from any page with picture, colours, font, CSS & a note (stored locally); export as .zip with images, board.md, board.html & board.json
 - [x] Push to Figma: Tokens export "Figma variables (plugin)" + `figma-plugin/` (Import plugin from manifest; no network, no keys) creating a collection with colour, spacing, radius, font, type & breakpoint variables; re-import updates
-- [ ] User test on Mac Chrome & in Figma
+- [x] Live test on 8 sites (Mac, Chromium); Figma plugin tested against a mocked Figma API
+- [ ] Try the plugin in real Figma
 - **Done when:** a component goes from the page to a board, a PNG or Figma variables in one keystroke
 
 ## Later
