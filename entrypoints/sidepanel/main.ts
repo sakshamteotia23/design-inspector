@@ -466,7 +466,19 @@ $<HTMLButtonElement>('#summarise').addEventListener('click', () => void summaris
 // ---------- Init ----------
 const PANEL_KEYS: Record<string, InspectMode> = { i: 'box', m: 'measure', t: 'type', c: 'color', l: 'layout' };
 
+// Feedback goes to the repo's issue tracker. Only version & browser are prefilled: never the page URL.
+const REPO = 'https://github.com/sakshamteotia23/design-inspector';
+function feedbackUrl(version: string): string {
+  const browserName = import.meta.env.FIREFOX ? 'Firefox' : 'Chromium';
+  const q = new URLSearchParams({ template: 'feedback.yml', version: `${version} (${browserName})` });
+  return `${REPO}/issues/new?${q}`;
+}
+
 async function init() {
+  const { version } = browser.runtime.getManifest();
+  $('#version').textContent = `v${version}`;
+  $<HTMLAnchorElement>('#feedback').href = feedbackUrl(version);
+
   const shortcut = await getShortcut();
   $('#shortcut').textContent = shortcut || 'No shortcut';
   if (shortcut) hint = `press ${shortcut} or click the toolbar icon`;

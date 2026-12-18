@@ -1,0 +1,33 @@
+name: Bug report
+description: Something shows a wrong value, breaks a page or does nothing.
+labels: [bug]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Version & browser
+      placeholder: 0.1.0 (Chrome 143 on macOS)
+    validations:
+      required: true
+  - type: input
+    id: page
+    attributes:
+      label: Page where it happens (only if public)
+      placeholder: https://example.com/pricing
+  - type: dropdown
+    id: tool
+    attributes:
+      label: Tool
+      options: [Box, Measure, Type, Colour, Layout, Copy code, Tokens, Summary & audit, Stack, Shortcut / panel]
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps, expected & actual
+      value: |
+        1.
+        Expected:
+        Actual:
+    validations:
+      required: true

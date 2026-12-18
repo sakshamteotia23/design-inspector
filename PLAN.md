@@ -1,6 +1,6 @@
 # Plan
 
-**Status:** Phases 0–3 done. Phase 4 built (summary, audit, copy as CSS/Tailwind/SVG, layout mode); design-QA trial pending.
+**Status:** Phases 0–4 done. Phase 5 tooling built (v0.1.0, install guide, release workflow, feedback forms); team trial & 2-week feedback pending.
 
 ## Done
 - [x] Product brief & locked decisions (see CLAUDE.md)
@@ -46,7 +46,9 @@
 
 ## Phase 5: Team rollout (S)
 - [x] UI polish: token-based panel styles (type, spacing, colour, light/dark), bundled Inter & JetBrains Mono, restyled overlay tooltip
-- [ ] Distribute unpacked/self-hosted; collect feedback for 2 weeks
+- [x] Distribution: icon, v0.1.0, INSTALL.md, tag-triggered release workflow (zips + optional unlisted-signed Firefox .xpi)
+- [x] Feedback channel: panel Feedback link + issue forms (feedback, bug) that ask the success-metric questions
+- [ ] Distribute to the team; collect feedback for 2 weeks
 - [ ] Success metrics: replaces ≥3 extensions; any value in ≤2 keystrokes
 
 ## Later
