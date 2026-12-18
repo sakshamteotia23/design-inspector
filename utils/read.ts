@@ -120,20 +120,28 @@ export function cssSelector(el: Element): string {
     const classes = [...e.classList].filter((c) => !noisyClass(c)).slice(0, 3);
     return e.tagName.toLowerCase() + classes.map((c) => `.${ident(c)}`).join('');
   };
+  const unique = (sel: string) => { try { return document.querySelectorAll(sel).length === 1; } catch { return false; } };
   let sel = part(el);
-  if (document.querySelectorAll(sel).length === 1) return sel;
-  // Prefix ancestors (up to 3) until unique; then fall back to :nth-of-type.
+  if (unique(sel)) return sel;
+  // Prefix ancestors (up to 3) until unique.
   let node: Element | null = el.parentElement;
   for (let depth = 0; node && node !== document.documentElement && depth < 3; depth++, node = node.parentElement) {
     const anc = node.id && !/^\d|[:.]/.test(node.id) ? `#${ident(node.id)}` : part(node);
     sel = `${anc} > ${sel}`;
-    try { if (document.querySelectorAll(sel).length === 1) return sel; } catch { break; }
+    if (unique(sel)) return sel;
     if (anc.startsWith('#')) break;
   }
-  const parent = el.parentElement;
-  if (parent) {
-    const same = [...parent.children].filter((c) => c.tagName === el.tagName);
-    if (same.length > 1) return `${sel}:nth-of-type(${same.indexOf(el) + 1})`;
+  // Still ambiguous (e.g. repeated wrappers, each with one span.line): add :nth-of-type at every level that needs
+  // it, walking up until the selector names this element alone.
+  const nth = (e: Element) => {
+    const same = e.parentElement ? [...e.parentElement.children].filter((c) => c.tagName === e.tagName) : [e];
+    return same.length > 1 ? `${part(e)}:nth-of-type(${same.indexOf(e) + 1})` : part(e);
+  };
+  sel = nth(el);
+  for (node = el.parentElement; node && node !== document.documentElement; node = node.parentElement) {
+    if (unique(sel) && document.querySelector(sel) === el) return sel;
+    if (node.id && !/^\d|[:.]/.test(node.id) && unique(`#${ident(node.id)}`)) return `#${ident(node.id)} > ${sel}`;
+    sel = `${nth(node)} > ${sel}`;
   }
   return sel;
 }

@@ -103,6 +103,9 @@ export function createEditor() {
           // Blink writes inline-style changes to the attribute lazily: read it first so removing it sticks.
           void t.el.getAttribute('style');
           t.el.removeAttribute('style');
+        } else if (t.styleAttr !== null && t.el.style.cssText === normalised(t.styleAttr)) {
+          // Same declarations as before the edit: put the attribute back byte for byte (keeps the page's spacing).
+          t.el.setAttribute('style', t.styleAttr);
         }
         if (t.text) t.el.textContent = t.text.before;
         tracked.delete(t.el);
@@ -111,4 +114,11 @@ export function createEditor() {
     },
     state,
   };
+}
+
+/** How the browser serialises a style attribute, to compare against the element's current inline style. */
+function normalised(attr: string): string {
+  const probe = document.createElement('div');
+  probe.setAttribute('style', attr);
+  return probe.style.cssText;
 }

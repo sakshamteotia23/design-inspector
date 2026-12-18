@@ -55,15 +55,18 @@ function findContainer(): Span {
 }
 
 /**
- * Checks the container against where text actually starts in the first screen. Full-width layouts (content to
+ * Checks the container against where body text actually starts in the first screen. Full-width layouts (content to
  * 24 px from the edges) may still have a narrower centred block somewhere; when most first-screen text sits
- * outside the picked span, use the text's own edges instead. Returns null when the span fits.
+ * outside the picked span AND the most common text left edge is left of it, use that edge symmetrically.
+ * Header & nav items are ignored: logos & menus often sit closer to the edge than the content. Returns null
+ * when the span fits.
  */
 function fitsContent(span: Span, vw: number): Span | null {
   const lefts: number[] = [];
   const rights: number[] = [];
   for (const el of document.body?.querySelectorAll('h1, h2, h3, p, li, a, button') ?? []) {
     if (lefts.length >= 300) break;
+    if (el.closest('header, nav, [role="banner"], [role="navigation"]')) continue;
     const r = el.getBoundingClientRect();
     if (r.width < 8 || r.height < 8 || r.top > innerHeight || r.bottom < 0 || r.width > vw * 0.98) continue;
     const cs = getComputedStyle(el);
@@ -74,9 +77,19 @@ function fitsContent(span: Span, vw: number): Span | null {
   if (lefts.length < 5) return null;
   const outside = lefts.filter((l, i) => l < span.left - 4 || rights[i]! > span.left + span.width + 4).length;
   if (outside / lefts.length < 0.3) return null;
-  lefts.sort((a, b) => a - b);
-  const left = Math.max(0, lefts[Math.floor(lefts.length * 0.05)]!); // ignore a stray outlier or two
+  const left = Math.max(0, modalEdge(lefts));
+  if (left >= span.left - 4) return null; // text starts inside the container: keep it
   return left * 2 < vw - 320 ? { left, width: vw - 2 * left } : null;
+}
+
+/** Most common edge (to the pixel), ties to the leftmost. */
+function modalEdge(xs: number[]): number {
+  const counts = new Map<number, number>();
+  for (const x of xs) counts.set(Math.round(x), (counts.get(Math.round(x)) ?? 0) + 1);
+  let best = Infinity;
+  let n = 0;
+  for (const [x, c] of counts) if (c > n || (c === n && x < best)) { best = x; n = c; }
+  return best;
 }
 
 export function createGrid(cb: { onChange(grid: GridSpec | null): void; busy(): boolean }) {
