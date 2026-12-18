@@ -1,0 +1,45 @@
+name: Feedback
+description: Tell us how Design Inspector fits your work (2-week trial).
+labels: [feedback]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Version & browser
+      description: Filled in automatically from the panel's Feedback link.
+      placeholder: 0.1.0 (Firefox)
+  - type: checkboxes
+    id: replaced
+    attributes:
+      label: Which extensions or tools did it replace for you?
+      description: Goal is 3 or more.
+      options:
+        - label: Font identifier (e.g. WhatFont)
+        - label: Ruler / spacing measurer
+        - label: Colour picker / eyedropper
+        - label: Stack / tech detector
+        - label: CSS viewer / code copier
+        - label: Manual token extraction
+  - type: input
+    id: replaced-other
+    attributes:
+      label: Anything else it replaced?
+  - type: dropdown
+    id: keystrokes
+    attributes:
+      label: Could you reach the value you needed in 2 keystrokes or fewer?
+      options:
+        - Always
+        - Mostly
+        - Sometimes
+        - Rarely
+    validations:
+      required: true
+  - type: textarea
+    id: wins
+    attributes:
+      label: What worked well?
+  - type: textarea
+    id: gaps
+    attributes:
+      label: What was missing, slow or wrong?
