@@ -1,6 +1,6 @@
 # Plan
 
-**Status:** Phases 0–4 done. Phase 5 tooling built (v0.1.0, install guide, release workflow, feedback forms); team trial & 2-week feedback pending.
+**Status:** Phases 0–4 done. Phase 6 (copy formats, design-system check, contrast fixes) built, awaiting test. Phase 5 tooling built (v0.1.0, install guide, release workflow, feedback forms); team trial & 2-week feedback pending.
 
 ## Done
 - [x] Product brief & locked decisions (see CLAUDE.md)
@@ -49,6 +49,13 @@
 - [x] Feedback channel: panel Feedback link + issue forms (feedback, bug) that ask the success-metric questions
 - [ ] Distribute to the team; collect feedback for 2 weeks
 - [ ] Success metrics: replaces ≥3 extensions; any value in ≤2 keystrokes
+
+## Phase 6: Daily-use quick wins (M)
+- [x] Click to copy any value in a chosen format: HEX, RGB, HSL, OKLCH, Tailwind; px, rem, Tailwind (`F` cycles colour format)
+- [x] Check against your design system: import W3C Design Tokens JSON, Tailwind v3 config or v4 `@theme`/CSS variables (or use extracted tokens); Summary flags off-system colours, spacing, font sizes, radii & fonts with coverage %
+- [x] Contrast: ratio on hover (red tip when failing), nearest passing design-system token + lightness-only fix, flag all failing text
+- [ ] User test on Mac Chrome
+- **Done when:** a QA pass against the team's tokens needs no other tool
 
 ## Later
 - v2: Figma variables plugin (reuses `core/`), full-stack detection, optional multi-page CLI
