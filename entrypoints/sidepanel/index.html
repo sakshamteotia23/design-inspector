@@ -104,6 +104,30 @@
         </div>
         <div id="spec-results" aria-live="polite"></div>
       </details>
+      <details id="hand-shot" class="group hand" open>
+        <summary>Screenshot <span class="meta">PNG</span></summary>
+        <div class="toolbar">
+          <p id="shot-status" class="status" role="status">Pinned element, full page or visible area.</p>
+          <button id="shot-element" type="button">Element <kbd>⇧P</kbd></button>
+          <button id="shot-page" type="button">Full page</button>
+          <button id="shot-viewport" type="button">Visible</button>
+        </div>
+        <div class="toolbar shot-opts">
+          <label class="num">Scale <select id="shot-scale" aria-label="Scale"></select></label>
+          <label class="check"><input id="shot-transparent" type="checkbox" /> Transparent background (element)</label>
+        </div>
+        <div id="shot-results" aria-live="polite"></div>
+      </details>
+      <details id="hand-board" class="group hand" open>
+        <summary>Moodboard <span class="meta">collect as you browse</span></summary>
+        <div class="toolbar">
+          <p id="board-status" class="status" role="status"></p>
+          <button id="board-add" type="button">Add pinned <kbd>P</kbd></button>
+          <button id="board-export" type="button" hidden>Export (.zip)</button>
+          <button id="board-clear" type="button" hidden>Clear</button>
+        </div>
+        <div id="board-results" aria-live="polite"></div>
+      </details>
       <details id="hand-bp" class="group hand" open>
         <summary>Breakpoints <span class="meta">side by side</span></summary>
         <div class="toolbar">

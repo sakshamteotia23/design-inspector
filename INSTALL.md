@@ -20,7 +20,7 @@ Firefox needs version 140 or newer.
 
 ## Open it
 - Shortcut: **Alt+Shift+D** (Mac: **⌥⇧D**), or click the toolbar icon.
-- Inside the panel: `I` box · `M` measure · `T` type · `C` colour · `L` layout · `V` visual edit · `Shift+C` copy CSS · `X` spec sheet · `B` breakpoints · `Shift+A` assets · `H` handoff tab · `E` tokens · `S` summary · `A` audit · `D` stack · `R` rescan · `F` colour format · `G` grid · `⌘K`/`Ctrl+K` commands · `Esc` exit. Hold `Alt` while inspecting for redline distances.
+- Inside the panel: `I` box · `M` measure · `T` type · `C` colour · `L` layout · `V` visual edit · `Shift+C` copy CSS · `X` spec sheet · `B` breakpoints · `Shift+A` assets · `P` add to moodboard · `Shift+P` screenshot · `H` handoff tab · `E` tokens · `S` summary · `A` audit · `D` stack · `R` rescan · `F` colour format · `G` grid · `⌘K`/`Ctrl+K` commands · `Esc` exit. Hold `Alt` while inspecting for redline distances.
 
 ## Shortcut does nothing?
 Another extension may own the same keys (html.to.design does).

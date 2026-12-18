@@ -1,13 +1,15 @@
 // Pure exporters: TokenSet -> W3C Design Tokens JSON, CSS variables, Tailwind v4 (@theme) & v3 (config).
 import type { TokenSet } from './tokens';
+import { toFigmaVariables } from './figma';
 
-export type ExportFormat = 'w3c' | 'css' | 'tailwind4' | 'tailwind3';
+export type ExportFormat = 'w3c' | 'css' | 'tailwind4' | 'tailwind3' | 'figma';
 
 export const FORMATS: Record<ExportFormat, { label: string; file: string; mime: string }> = {
   w3c: { label: 'Design Tokens JSON (W3C)', file: 'tokens.json', mime: 'application/json' },
   css: { label: 'CSS variables', file: 'tokens.css', mime: 'text/css' },
   tailwind4: { label: 'Tailwind v4 (@theme)', file: 'theme.css', mime: 'text/css' },
   tailwind3: { label: 'Tailwind v3 (config)', file: 'tailwind.config.js', mime: 'text/javascript' },
+  figma: { label: 'Figma variables (plugin)', file: 'figma-variables.json', mime: 'application/json' },
 };
 
 /** Strips a group prefix from a token name: ("space-4", "space") -> "4". */
@@ -111,5 +113,6 @@ export function exportTokens(t: TokenSet, format: ExportFormat): string {
     case 'css': return toCSS(t);
     case 'tailwind4': return toTailwind4(t);
     case 'tailwind3': return toTailwind3(t);
+    case 'figma': return JSON.stringify(toFigmaVariables(t), null, 2) + '\n';
   }
 }

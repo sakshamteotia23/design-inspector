@@ -1,6 +1,7 @@
 // Persisted user settings in browser.storage.local (on this device only; never synced or sent anywhere).
 import type { DesignSystem } from '@/core/design-system';
 import { DEFAULT_FORMAT, type CopyFormat } from '@/core/formats';
+import type { BoardItem } from '@/core/board';
 
 const DS_KEY = 'designSystem';
 const FORMAT_KEY = 'copyFormat';
@@ -56,4 +57,16 @@ export async function loadGridPrefs(): Promise<{ columns: number; gutter: number
 
 export async function saveGridPrefs(p: { columns: number; gutter: number }): Promise<void> {
   await browser.storage.local.set({ [GRID_KEY]: p });
+}
+
+// ---------- Moodboard (this device only) ----------
+const BOARD_KEY = 'moodboard';
+
+export async function loadBoard(): Promise<BoardItem[]> {
+  const v = await browser.storage.local.get(BOARD_KEY);
+  return (v[BOARD_KEY] as BoardItem[] | undefined) ?? [];
+}
+
+export async function saveBoard(items: BoardItem[]): Promise<void> {
+  await browser.storage.local.set({ [BOARD_KEY]: items });
 }

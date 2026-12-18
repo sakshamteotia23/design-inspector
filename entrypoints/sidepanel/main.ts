@@ -21,6 +21,7 @@ import './features.css';
 import './tools.css';
 import './handoff.css';
 import { createHandoff } from './handoff';
+import { createCapture } from './capture';
 
 const rules = stackRules.rules as Rule[];
 const categories: Record<string, string> = stackRules.categories;
@@ -741,6 +742,12 @@ const handoff = createHandoff({
   startEdit: () => startMode('edit'),
   startBox: async (note) => { if (mode !== 'box') await startMode('box'); inspStatus.textContent = note; },
 });
+const capture = createCapture({
+  windowId: () => windowId,
+  hint: () => hint,
+  showTab: (t) => showTab(t),
+  startBox: async (note) => { if (mode !== 'box') await startMode('box'); inspStatus.textContent = note; },
+});
 handoff.setRerender((st) => { if (lastPickKind === 'edit') inspResults.replaceChildren(...handoff.renderEdit(st)); });
 $<HTMLButtonElement>('#spec-build').addEventListener('click', () => void handoff.buildSpec());
 $<HTMLButtonElement>('#bp-open').addEventListener('click', () => void handoff.openBreakpoints());
@@ -784,6 +791,12 @@ function commands(): PanelCommand[] {
     { id: 'bp:open', group: 'Handoff', label: 'Breakpoint preview: mobile, tablet & desktop', keys: 'B', run: () => handoff.openBreakpoints() },
     { id: 'bp:close', group: 'Handoff', label: 'Close breakpoint preview', keys: 'Esc', when: () => handoff.bpOpen, run: () => handoff.closeBreakpoints() },
     { id: 'bp:copy', group: 'Handoff', label: 'Copy breakpoint changes as Markdown', panelOnly: true, when: () => handoff.bpReport !== null, run: () => navigator.clipboard.writeText(handoff.bpMarkdown()).then(() => flash('Copied breakpoints')) },
+    { id: 'shot:element', group: 'Capture', label: 'Screenshot pinned element', keys: '⇧P', run: () => capture.screenshot('element') },
+    { id: 'shot:page', group: 'Capture', label: 'Screenshot full page', run: () => capture.screenshot('page') },
+    { id: 'shot:viewport', group: 'Capture', label: 'Screenshot visible area', run: () => capture.screenshot('viewport') },
+    { id: 'board:add', group: 'Capture', label: 'Add pinned element to moodboard', keys: 'P', run: () => capture.addToBoard() },
+    { id: 'board:export', group: 'Capture', label: 'Export moodboard (.zip)', when: () => capture.boardCount > 0, run: () => capture.exportBoard() },
+    { id: 'board:clear', group: 'Capture', label: 'Clear moodboard', when: () => capture.boardCount > 0, run: () => capture.clearBoard() },
     { id: 'assets:find', group: 'Handoff', label: 'Find images, SVGs, icons & favicons', keys: '⇧A', run: () => handoff.findAssets() },
     { id: 'assets:download', group: 'Handoff', label: 'Download all assets (.zip)', run: () => { showTab('handoff'); return handoff.downloadAssets(); } },
     { id: 'fonts:licences', group: 'Stack', label: 'Font sources & licences', run: () => { showTab('stack'); scanned = true; return scan(); } },
@@ -861,6 +874,10 @@ async function init() {
       handoff.onEditState(msg.state, true);
     } else if (msg.type === 'breakpoints:report') {
       handoff.onBpReport(msg.report, msg.error);
+    } else if (msg.type === 'page:board-add') {
+      void capture.addToBoard(); // P on the page
+    } else if (msg.type === 'page:shot') {
+      void capture.screenshot('element'); // Shift+P on the page
     } else if (msg.type === 'breakpoints:closed') {
       handoff.onBpClosed();
     }
@@ -893,6 +910,7 @@ async function init() {
     if (e.shiftKey) {
       if (e.key.toLowerCase() === 'c' && lastCode) void navigator.clipboard.writeText(lastCode.css);
       if (e.key.toLowerCase() === 'a') void handoff.findAssets();
+      if (e.key.toLowerCase() === 'p') void capture.screenshot('element');
       return;
     }
     const k = e.key.toLowerCase();
@@ -908,6 +926,7 @@ async function init() {
     else if (k === 'x') void handoff.buildSpec();
     else if (k === 'b') void toggleBreakpoints();
     else if (k === 'h') showTab('handoff');
+    else if (k === 'p') void capture.addToBoard();
     else if (e.key === 'Escape' && handoff.bpOpen) void handoff.closeBreakpoints();
     else if (e.key === 'Escape' && mode) void startMode(null);
     else if (e.key === 'Escape' && grid) void setGrid(null);
