@@ -54,6 +54,29 @@ export function googleLicence(family: string): LicenceId | null {
   return index.get(fontId(family)) ?? null;
 }
 
+/**
+ * A Google Fonts family that a self-hosted name probably refers to: exact id, camelCase split ("GeistSans" ->
+ * "geist-sans" -> "geist"), or a vendor prefix ("plexMono" -> "ibm-plex-mono"). Only used for a hint, never a licence.
+ */
+export function similarGoogleFamily(family: string): { id: LicenceId; name: string } | null {
+  const raw = family.replace(/^["']|["']$/g, '').replace(/^__/, '').replace(/_[0-9a-f]{5,8}$/, '');
+  const split = raw.replace(/([a-z0-9])([A-Z])/g, '$1 $2');
+  const ids = new Set<string>();
+  for (const name of [raw, split]) {
+    const id = fontId(name);
+    if (!id) continue;
+    ids.add(id);
+    ids.add(id.replace(/-(variable|var|vf|web|regular)$/, ''));
+    ids.add(id.replace(/-sans$/, '')); // Geist Sans is "geist" on Google Fonts
+    ids.add(`ibm-${id}`);
+  }
+  for (const id of ids) {
+    const lic = index.get(id);
+    if (lic) return { id: lic, name: id.split('-').map((w) => w[0]!.toUpperCase() + w.slice(1)).join(' ') };
+  }
+  return null;
+}
+
 type HostKind = Exclude<FontSource, 'System' | 'Installed' | 'Unknown'>;
 
 export function classifyHost(url: string, pageUrl: string): { kind: HostKind; host: string } | null {
@@ -171,8 +194,8 @@ export function fontLicences(fonts: RawFont[], env: FontEnv): FontLicence[] {
     } else if (out.source === 'System') {
       out.licence = 'Comes with the OS';
     } else {
-      const id = googleLicence(f.family);
-      if (id) out.note = `Same name as a Google Fonts family (${LICENCES[id].name}). If it's that font, that licence applies: check the files.`;
+      const match = similarGoogleFamily(f.family);
+      if (match) out.note = `Looks like Google Fonts' ${match.name} (${LICENCES[match.id].name}). If it's that font, that licence applies: check the files.`;
     }
     return out;
   });

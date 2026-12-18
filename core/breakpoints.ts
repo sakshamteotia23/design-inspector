@@ -1,8 +1,9 @@
 // Pure: compares the same page rendered at several widths & lists the design values that change per breakpoint.
 
-/** One element as rendered at one width (sampled in the browser). Elements line up by DOM order across widths. */
+/** One element as rendered at one width (sampled in the browser). */
 export interface ElSample {
-  sig: string; // tag + classes: elements only compare when this matches
+  /** Structural path (tag & index among same-tag siblings, from <body>): the same element at every width. */
+  sig: string;
   label: string;
   visible: boolean;
   text: boolean;
@@ -44,7 +45,9 @@ function props(e: ElSample): [BpKind, string][] {
 
 export function diffBreakpoints(samples: BpSample[]): BpReport {
   const widths = samples.map((s) => s.width);
-  const n = Math.min(...samples.map((s) => s.els.length));
+  // Match by structural path, not position: a single element that only exists at one width (a mobile menu,
+  // a client-rendered banner) would otherwise misalign every element after it.
+  const byPath = samples.map((s) => new Map(s.els.filter((e): e is ElSample => !!e).map((e) => [e.sig, e])));
   const groups = new Map<string, BpChange>();
   let compared = 0;
   const add = (kind: BpKind, values: string[], label: string) => {
@@ -55,9 +58,9 @@ export function diffBreakpoints(samples: BpSample[]): BpReport {
     if (g.examples.length < 3 && !g.examples.includes(label)) g.examples.push(label);
   };
 
-  for (let i = 0; i < n; i++) {
-    const row = samples.map((s) => s.els[i]);
-    if (row.some((e) => !e) || row.some((e) => e!.sig !== row[0]!.sig)) continue;
+  for (const path of byPath[0]!.keys()) {
+    const row = byPath.map((m) => m.get(path));
+    if (row.some((e) => !e)) continue;
     const els = row as ElSample[];
     compared++;
     const vis = els.map((e) => e.visible);

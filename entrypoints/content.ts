@@ -38,7 +38,9 @@ export default defineContentScript({
     });
     const editor = createEditor();
     let lastPicked: Element | null = null; // the spec sheet's subject when nothing is pinned
-    const specTarget = () => overlay.current ?? (lastPicked?.isConnected ? lastPicked : null);
+    // A click usually lands on a span or icon inside a button or link: spec the control itself, not its label.
+    const component = (el: Element | null) => el?.closest('a, button, [role="button"], [role="link"], [role="tab"], [role="menuitem"], summary, label') ?? el;
+    const specTarget = () => component(overlay.current ?? (lastPicked?.isConnected ? lastPicked : null));
     const preview = createBreakpointPreview({
       onReport: (report, error) => send({ type: 'breakpoints:report', report, error }),
       onClose: () => send({ type: 'breakpoints:closed' }),

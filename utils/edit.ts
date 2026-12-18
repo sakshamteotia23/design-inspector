@@ -20,6 +20,8 @@ interface Tracked {
   label: string;
   /** Original inline value & priority per edited property, for reset. */
   inline: Map<string, [string, string]>;
+  /** The style attribute before any edit (null: there was none), so reset leaves no empty style="". */
+  styleAttr: string | null;
   /** Computed value before the first edit (the "-" side of the diff). */
   before: Map<string, string>;
   after: Map<string, string>;
@@ -37,7 +39,7 @@ export function createEditor() {
 
   function track(el: HTMLElement | SVGElement): Tracked {
     let t = tracked.get(el);
-    if (!t) tracked.set(el, (t = { el, selector: cssSelector(el), label: elLabel(el), inline: new Map(), before: new Map(), after: new Map() }));
+    if (!t) tracked.set(el, (t = { el, selector: cssSelector(el), label: elLabel(el), inline: new Map(), styleAttr: el.getAttribute('style'), before: new Map(), after: new Map() }));
     return t;
   }
 
@@ -97,6 +99,11 @@ export function createEditor() {
       for (const t of [...tracked.values()]) {
         if (!all && t.el !== current) continue;
         for (const [prop, [v, pr]] of t.inline) t.el.style.setProperty(prop, v, pr);
+        if (t.styleAttr === null && t.el.style.length === 0) {
+          // Blink writes inline-style changes to the attribute lazily: read it first so removing it sticks.
+          void t.el.getAttribute('style');
+          t.el.removeAttribute('style');
+        }
         if (t.text) t.el.textContent = t.text.before;
         tracked.delete(t.el);
       }

@@ -51,7 +51,32 @@ function findContainer(): Span {
     el = inner.k;
     span = contentSpan(inner.c);
   }
-  return span;
+  return fitsContent(span, vw) ?? span;
+}
+
+/**
+ * Checks the container against where text actually starts in the first screen. Full-width layouts (content to
+ * 24 px from the edges) may still have a narrower centred block somewhere; when most first-screen text sits
+ * outside the picked span, use the text's own edges instead. Returns null when the span fits.
+ */
+function fitsContent(span: Span, vw: number): Span | null {
+  const lefts: number[] = [];
+  const rights: number[] = [];
+  for (const el of document.body?.querySelectorAll('h1, h2, h3, p, li, a, button') ?? []) {
+    if (lefts.length >= 300) break;
+    const r = el.getBoundingClientRect();
+    if (r.width < 8 || r.height < 8 || r.top > innerHeight || r.bottom < 0 || r.width > vw * 0.98) continue;
+    const cs = getComputedStyle(el);
+    if (cs.visibility === 'hidden' || cs.position === 'fixed') continue;
+    lefts.push(r.left);
+    rights.push(r.right);
+  }
+  if (lefts.length < 5) return null;
+  const outside = lefts.filter((l, i) => l < span.left - 4 || rights[i]! > span.left + span.width + 4).length;
+  if (outside / lefts.length < 0.3) return null;
+  lefts.sort((a, b) => a - b);
+  const left = Math.max(0, lefts[Math.floor(lefts.length * 0.05)]!); // ignore a stray outlier or two
+  return left * 2 < vw - 320 ? { left, width: vw - 2 * left } : null;
 }
 
 export function createGrid(cb: { onChange(grid: GridSpec | null): void; busy(): boolean }) {

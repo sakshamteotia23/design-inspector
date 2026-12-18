@@ -149,33 +149,40 @@ const sides = (cs: CSSStyleDeclaration, p: 'padding') => {
   return v.join(' ');
 };
 
-/** Reads the design-relevant computed values of every element in a framed copy, in DOM order. */
+/** Reads the design-relevant computed values of every element in a framed copy, keyed by structural path. */
 function sample(doc: Document): (ElSample | null)[] {
   const win = doc.defaultView!;
   const out: (ElSample | null)[] = [];
-  const all = doc.body.querySelectorAll('*');
-  for (let i = 0; i < all.length && i < MAX_ELEMENTS; i++) {
-    const el = all[i]!;
-    if (/^(script|style|link|meta|noscript|template)$/i.test(el.tagName)) { out.push(null); continue; }
-    const cs = win.getComputedStyle(el);
-    const r = el.getBoundingClientRect();
-    const tag = el.tagName.toLowerCase();
-    const classes = [...el.classList].slice(0, 2);
-    out.push({
-      sig: `${tag}.${[...el.classList].join('.')}`,
-      label: tag + classes.map((c) => `.${c}`).join(''),
-      visible: cs.display !== 'none' && cs.visibility !== 'hidden' && (r.width > 0 || r.height > 0),
-      text: [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim()),
-      fontSize: cs.fontSize,
-      lineHeight: cs.lineHeight,
-      padding: sides(cs, 'padding'),
-      // Vertical only: horizontal auto margins (centring) resolve to px that change with every width.
-      margin: cs.marginTop === cs.marginBottom ? cs.marginTop : `${cs.marginTop} ${cs.marginBottom}`,
-      gap: cs.rowGap === cs.columnGap ? cs.rowGap : `${cs.rowGap} ${cs.columnGap}`,
-      display: cs.display,
-      direction: cs.flexDirection,
-      columns: cs.gridTemplateColumns === 'none' ? 0 : cs.gridTemplateColumns.split(' ').filter(Boolean).length,
-    });
-  }
+  const walk = (parent: Element, base: string) => {
+    const seen = new Map<string, number>();
+    for (const el of parent.children) {
+      if (out.length >= MAX_ELEMENTS) return;
+      const tag = el.tagName.toLowerCase();
+      const n = (seen.get(tag) ?? 0) + 1;
+      seen.set(tag, n);
+      const path = `${base}/${tag}${n > 1 ? `[${n}]` : ''}`;
+      if (/^(script|style|link|meta|noscript|template)$/.test(tag)) continue;
+      const cs = win.getComputedStyle(el);
+      const r = el.getBoundingClientRect();
+      const classes = [...el.classList].slice(0, 2);
+      out.push({
+        sig: path,
+        label: tag + classes.map((c) => `.${c}`).join(''),
+        visible: cs.display !== 'none' && cs.visibility !== 'hidden' && (r.width > 0 || r.height > 0),
+        text: [...el.childNodes].some((c) => c.nodeType === 3 && c.textContent!.trim()),
+        fontSize: cs.fontSize,
+        lineHeight: cs.lineHeight,
+        padding: sides(cs, 'padding'),
+        // Vertical only: horizontal auto margins (centring) resolve to px that change with every width.
+        margin: cs.marginTop === cs.marginBottom ? cs.marginTop : `${cs.marginTop} ${cs.marginBottom}`,
+        gap: cs.rowGap === cs.columnGap ? cs.rowGap : `${cs.rowGap} ${cs.columnGap}`,
+        display: cs.display,
+        direction: cs.flexDirection,
+        columns: cs.gridTemplateColumns === 'none' ? 0 : cs.gridTemplateColumns.split(' ').filter(Boolean).length,
+      });
+      if (cs.display !== 'none') walk(el, path);
+    }
+  };
+  walk(doc.body, 'body');
   return out;
 }
