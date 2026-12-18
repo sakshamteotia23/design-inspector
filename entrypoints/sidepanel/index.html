@@ -30,6 +30,13 @@
         <button class="mode" data-mode="layout" aria-pressed="false">Layout <kbd>L</kbd></button>
         <button id="eyedropper" type="button" title="Pick any pixel's colour" hidden>Eyedropper</button>
       </div>
+      <div class="formatbar" role="group" aria-label="Copy format">
+        <span class="label">Copy as</span>
+        <select id="fmt-color" aria-label="Colour format (F cycles)" title="Colour format · F cycles"></select>
+        <select id="fmt-length" aria-label="Length unit" title="Length unit"></select>
+        <kbd title="F cycles the colour format">F</kbd>
+        <span id="fmt-note" class="note" role="status" aria-live="polite"></span>
+      </div>
       <p id="insp-status" class="status pad" role="status"></p>
       <main id="insp-results" aria-live="polite"></main>
     </section>
@@ -43,6 +50,7 @@
         <select id="tok-format" aria-label="Export format"></select>
         <button id="tok-copy" type="button">Copy</button>
         <button id="tok-download" type="button">Download</button>
+        <button id="tok-system" type="button" title="Check other pages against these tokens (Summary tab)">Use as system</button>
       </div>
       <main id="tok-results" aria-live="polite"></main>
     </section>
@@ -51,6 +59,17 @@
       <div class="toolbar">
         <p id="sum-status" class="status" role="status">Summarise & audit this page.</p>
         <button id="summarise" type="button">Run <kbd>S</kbd></button>
+      </div>
+      <div class="dsbar">
+        <p id="ds-status" class="status" role="status"></p>
+        <button id="ds-import" type="button" title="W3C Design Tokens JSON, Tailwind config or CSS variables">Import…</button>
+        <button id="ds-paste" type="button">Paste</button>
+        <button id="ds-remove" type="button" hidden>Remove</button>
+        <input id="ds-file" type="file" accept=".json,.js,.cjs,.mjs,.ts,.css,application/json,text/css,text/javascript" hidden />
+      </div>
+      <div id="ds-paste-box" class="pastebox" hidden>
+        <textarea id="ds-text" rows="6" spellcheck="false" aria-label="Design tokens" placeholder="Paste W3C tokens JSON, a Tailwind config or CSS variables"></textarea>
+        <button id="ds-use" type="button" title="⌘/Ctrl+Enter">Use tokens</button>
       </div>
       <main id="sum-results" aria-live="polite"></main>
     </section>

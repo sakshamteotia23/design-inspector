@@ -3,6 +3,7 @@ import type { RawBox, Sides } from '@/core/box';
 import type { RawColor } from '@/core/contrast';
 import { CODE_PROPS, type RawCode } from '@/core/codegen';
 import type { RawLayout } from '@/core/layout';
+import { parseColor } from '@/core/color';
 
 const sides = (cs: CSSStyleDeclaration, prop: 'margin' | 'padding' | 'border'): Sides => {
   const get = (side: string) => parseFloat(cs.getPropertyValue(prop === 'border' ? `border-${side}-width` : `${prop}-${side}`)) || 0;
@@ -29,12 +30,14 @@ export function readColor(el: Element): RawColor {
   const cs = getComputedStyle(el);
   const backgrounds: string[] = [];
   let hasImageBg = false;
+  // Gradient text (background-clip: text) or transparent text: the real colour is the background image.
+  if (parseColor(cs.color)?.a === 0) hasImageBg = true;
   for (let n: Element | null = el; n; n = n.parentElement) {
     const s = getComputedStyle(n);
     if (s.backgroundImage !== 'none') hasImageBg = true;
+    if (s.backgroundClip === 'text' || s.getPropertyValue('-webkit-background-clip') === 'text') hasImageBg = true;
     backgrounds.push(s.backgroundColor);
-    const alpha = /rgba?\(.*[,/]\s*([\d.]+)\s*\)$/.exec(s.backgroundColor);
-    if (s.backgroundColor !== 'transparent' && (!alpha || parseFloat(alpha[1]!) >= 1)) break; // opaque: stop
+    if ((parseColor(s.backgroundColor)?.a ?? 0) >= 1) break; // opaque: stop
   }
   return {
     color: cs.color,
@@ -43,10 +46,29 @@ export function readColor(el: Element): RawColor {
     fontSize: cs.fontSize,
     fontWeight: cs.fontWeight,
     tag: el.tagName.toLowerCase(),
-    text: (el.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 80),
+    text: textOf(el),
   };
 }
 
+
+/** Visible text as rendered (innerText keeps the gaps between child elements), for previews. */
+export const textOf = (el: Element) =>
+  ((el instanceof HTMLElement ? el.innerText : el.textContent) ?? '').replace(/\s+/g, ' ').trim().slice(0, 80);
+
+/**
+ * Text no one sees: screen-reader-only labels (1px boxes, clip/clip-path), or under an opacity: 0 ancestor
+ * (e.g. "Skip to content" links until focused). Contrast checks skip it.
+ */
+export function visuallyHidden(el: Element): boolean {
+  const r = el.getBoundingClientRect();
+  if (r.width <= 1 || r.height <= 1) return true;
+  const cs = getComputedStyle(el);
+  if (/inset\(\s*50%/.test(cs.clipPath) || /rect\(\s*0(px)?[\s,]+0(px)?[\s,]+0(px)?[\s,]+0(px)?\s*\)/.test(cs.clip)) return true;
+  for (let n: Element | null = el; n; n = n.parentElement) {
+    if (parseFloat(getComputedStyle(n).opacity) === 0) return true;
+  }
+  return false;
+}
 
 export function readCode(el: Element): RawCode {
   const cs = getComputedStyle(el);

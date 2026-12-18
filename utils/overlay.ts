@@ -8,11 +8,14 @@ import { toCss, toTailwind } from '@/core/codegen';
 import { describeLayout } from '@/core/layout';
 import type { Code, InspectMode, Pick } from '@/utils/messages';
 import { readType } from '@/utils/fonts';
+import { loadDesignSystem, onDesignSystemChange } from '@/utils/settings';
+import type { NamedColor } from '@/core/contrast';
 import { layoutContainer, readBox, readCode, readColor, readLayout, svgMarkup } from '@/utils/read';
 
 const BLUE = 'oklch(0.65 0.2 255';
 const CSS = `
 :host { all: initial; }
+.tip.fail { background: oklch(0.45 0.18 25 / 0.96); max-width: 640px; } /* failing contrast in colour mode */
 div { position: fixed; pointer-events: none; box-sizing: border-box; display: none; }
 .outline { outline: 1px solid ${BLUE}); background: ${BLUE} / 0.08); }
 .pinned { outline: 2px solid oklch(0.65 0.2 150); background: oklch(0.65 0.2 150 / 0.08); }
@@ -68,6 +71,12 @@ export function createOverlay(cb: OverlayCallbacks) {
   const hint = div('hint');
   const lines = document.createElement('section'); // measure lines & labels
   root.append(style, rings.margin, rings.border, rings.padding, rings.content, outline, pinBox, lines, tip, hint);
+
+  // Design-system colours, so failing contrast can suggest the nearest passing token.
+  let tokens: NamedColor[] = [];
+  const setTokens = (ds: { colors: NamedColor[] } | null) => { tokens = ds?.colors ?? []; };
+  void loadDesignSystem().then(setTokens).catch(() => {});
+  onDesignSystemChange(setTokens);
 
   let mode: InspectMode | null = null;
   let hovered: Element | null = null;
@@ -129,13 +138,14 @@ export function createOverlay(cb: OverlayCallbacks) {
     switch (mode) {
       case 'layout': return describeLayout(readLayout(layoutContainer(el))).short;
       case 'type': return describeType(readType(el)).short;
-      case 'color': return describeColor(readColor(el)).short;
+      case 'color': return describeColor(readColor(el), tokens).short;
       default: return describeBox(readBox(el)).short;
     }
   }
 
   function showTip(el: Element) {
     tip.textContent = summary(el);
+    tip.classList.toggle('fail', mode === 'color' && tip.textContent.includes('AA ✗'));
     tip.style.display = 'block';
     const r = el.getBoundingClientRect();
     const below = r.bottom + 30 < innerHeight;
@@ -182,7 +192,7 @@ export function createOverlay(cb: OverlayCallbacks) {
   function pick(el: Element): Pick {
     switch (mode) {
       case 'type': return { kind: 'type', info: describeType(readType(el)), code: codeFor(el) };
-      case 'color': return { kind: 'color', info: describeColor(readColor(el)), code: codeFor(el) };
+      case 'color': return { kind: 'color', info: describeColor(readColor(el), tokens), code: codeFor(el) };
       case 'layout': { const box = layoutContainer(el); return { kind: 'layout', info: describeLayout(readLayout(box)), code: codeFor(box) }; }
       default: return { kind: 'box', info: describeBox(readBox(el)), code: codeFor(el) };
     }

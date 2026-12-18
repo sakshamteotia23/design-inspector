@@ -1,6 +1,7 @@
 // Pure: page summary & design QA audit from raw style usage (no DOM).
 import { parseColor, rgbToOklch, toHex } from './color';
 import { deltaE, inferBase, type RawStyles } from './tokens';
+import { suggestFix, type NamedColor } from './contrast';
 
 type Counts = [string, number][];
 const sum = (c: Counts) => c.reduce((s, [, n]) => s + n, 0);
@@ -34,7 +35,7 @@ export function summarise(raw: RawStyles): Summary {
 }
 
 export interface AuditItem {
-  kind: 'spacing' | 'color' | 'size' | 'contrast';
+  kind: 'spacing' | 'color' | 'size' | 'contrast' | 'system';
   title: string;
   detail: string;
   count: number;
@@ -46,7 +47,10 @@ export type HighlightQuery =
   | { kind: 'spacing'; px: number }
   | { kind: 'color'; hexes: string[] }
   | { kind: 'size'; px: number }
-  | { kind: 'contrast'; fg: string; bg: string };
+  | { kind: 'contrast'; fg: string; bg: string }
+  | { kind: 'contrast-fails' }
+  | { kind: 'radius'; px: number }
+  | { kind: 'family'; family: string };
 
 export interface Audit {
   base: number;
@@ -56,7 +60,8 @@ export interface Audit {
 
 const NEAR_DE = 0.03;
 
-export function audit(raw: RawStyles): Audit {
+/** `tokens`: design-system colours, so failing contrast can suggest the nearest passing token. */
+export function audit(raw: RawStyles, tokens: NamedColor[] = []): Audit {
   const s = summarise(raw);
   const items: AuditItem[] = [];
 
@@ -93,11 +98,14 @@ export function audit(raw: RawStyles): Audit {
 
   // 4. Text failing WCAG AA contrast.
   for (const [key, n] of sorted(raw.contrastFails ?? [])) {
-    const [fg, bg, ratio] = key.split('|') as [string, string, string];
-    items.push({ kind: 'contrast', title: `${ratio}:1 contrast`, detail: `${fg} on ${bg} · fails WCAG AA`, count: n, query: { kind: 'contrast', fg, bg } });
+    const [fg, bg, ratio, large] = key.split('|') as [string, string, string, string?];
+    const target = large === '1' ? 3 : 4.5;
+    const fix = suggestFix(parseColor(fg)!, parseColor(bg)!, target, tokens);
+    const tip = fix.token ? `try ${fix.token.name} ${fix.token.hex} (${fix.token.ratio}:1) or ${fix.adjusted.hex}` : `try ${fix.adjusted.hex} (${fix.adjusted.ratio}:1)`;
+    items.push({ kind: 'contrast', title: `${ratio}:1 contrast`, detail: `${fg} on ${bg} · needs ${target}:1 for AA · ${tip}`, count: n, query: { kind: 'contrast', fg, bg } });
   }
 
-  const order = { contrast: 0, spacing: 1, color: 2, size: 3 };
+  const order = { contrast: 0, system: 1, spacing: 2, color: 3, size: 4 };
   items.sort((a, b) => order[a.kind] - order[b.kind] || b.count - a.count);
   return { base, items, checked: { spacing: sum(raw.spacing), colors: s.colors.length, sizes: s.sizes.length, text: sum(raw.text) } };
 }

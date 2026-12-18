@@ -9,6 +9,11 @@ import type { Token, TokenSet } from '@/core/tokens';
 import { exportTokens, FORMATS, type ExportFormat } from '@/core/export';
 import { detect, requirements, type Detection, type Rule } from '@/core/detect';
 import stackRules from '@/core/stack-rules.json';
+import { COLOR_FORMATS, DEFAULT_FORMAT, LENGTH_FORMATS, formatValue, type ColorFormat, type CopyFormat, type CopySpec, type LengthFormat } from '@/core/formats';
+import { checkSystem, describeSystem, fromTokenSet, parseDesignSystem, pct, type Coverage, type DesignSystem } from '@/core/design-system';
+import type { HighlightQuery } from '@/core/audit';
+import { loadCopyFormat, loadDesignSystem, onDesignSystemChange, saveCopyFormat, saveDesignSystem } from '@/utils/settings';
+import './features.css';
 
 const rules = stackRules.rules as Rule[];
 const categories: Record<string, string> = stackRules.categories;
@@ -137,16 +142,55 @@ async function startMode(next: InspectMode | null) {
   setMode(next);
 }
 
-function copyable(value: string) {
-  const b = el('button', { type: 'button', className: 'copy', title: 'Copy', textContent: value });
+// ---------- Click to copy (format chosen in the "Copy as" bar, F cycles the colour format) ----------
+let fmt: CopyFormat = { ...DEFAULT_FORMAT };
+const fmtColor = $<HTMLSelectElement>('#fmt-color');
+const fmtLength = $<HTMLSelectElement>('#fmt-length');
+for (const [id, label] of Object.entries(COLOR_FORMATS)) fmtColor.append(el('option', { value: id, textContent: label }));
+for (const [id, label] of Object.entries(LENGTH_FORMATS)) fmtLength.append(el('option', { value: id, textContent: label }));
+
+function setFormat(next: CopyFormat) {
+  fmt = next;
+  fmtColor.value = fmt.color;
+  fmtLength.value = fmt.length;
+  void saveCopyFormat(fmt);
+}
+fmtColor.addEventListener('change', () => setFormat({ ...fmt, color: fmtColor.value as ColorFormat }));
+fmtLength.addEventListener('change', () => setFormat({ ...fmt, length: fmtLength.value as LengthFormat }));
+
+function cycleColorFormat() {
+  const ids = Object.keys(COLOR_FORMATS) as ColorFormat[];
+  setFormat({ ...fmt, color: ids[(ids.indexOf(fmt.color) + 1) % ids.length]! });
+  flash(`Colours copy as ${COLOR_FORMATS[fmt.color]}`);
+}
+
+/** Brief confirmation in the format bar's live region. */
+const fmtNote = $<HTMLSpanElement>('#fmt-note');
+let noteTimer = 0;
+function flash(text: string) {
+  fmtNote.textContent = text;
+  clearTimeout(noteTimer);
+  noteTimer = window.setTimeout(() => (fmtNote.textContent = ''), 1600);
+}
+
+/** A value that copies itself on click, converted to the chosen format (spec says what kind of value it is). */
+function copyable(value: string, spec: CopySpec = { kind: 'text' }) {
+  const b = el('button', { type: 'button', className: 'copy', textContent: value });
+  const out = () => formatValue(value, spec, fmt);
+  b.addEventListener('mouseenter', () => (b.title = `Copy ${out()}`));
+  b.addEventListener('focus', () => (b.title = `Copy ${out()}`));
   b.addEventListener('click', () => {
-    void navigator.clipboard.writeText(value).then(() => {
-      b.textContent = 'Copied';
-      setTimeout(() => (b.textContent = value), 900);
+    const text = out();
+    void navigator.clipboard.writeText(text).then(() => {
+      b.dataset.copied = '';
+      flash(`Copied ${text}`);
+      setTimeout(() => delete b.dataset.copied, 900);
     });
   });
   return b;
 }
+const COLOR = (role?: 'text' | 'bg' | 'border'): CopySpec => ({ kind: 'color', role });
+const LEN = (role: import('@/core/formats').LengthRole, fontSize?: number): CopySpec => ({ kind: 'length', role, fontSize });
 
 type Row = [string, (Node | string)[]];
 const table = (rows: Row[]) =>
@@ -164,10 +208,10 @@ function renderType(t: TypeInfo): Node[] {
   return [sample, table([
     ['Font', [copyable(t.family), ' ', el('span', { className: 'src', textContent: `(${t.source})` })]],
     ['Weight', [copyable(t.weight)]],
-    ['Size', [copyable(t.size)]],
-    ['Line height', [copyable(t.lineHeight)]],
-    ['Letter spacing', [copyable(t.letterSpacing)]],
-    ['Colour', [swatch(t.colorHex), copyable(t.colorHex)]],
+    ['Size', [copyable(t.size, LEN('text'))]],
+    ['Line height', [copyable(t.lineHeight, LEN('leading'))]],
+    ['Letter spacing', [copyable(t.letterSpacing, LEN('tracking', parseFloat(t.size)))]],
+    ['Colour', [swatch(t.colorHex), copyable(t.colorHex, COLOR('text'))]],
     ['', [copyable(t.colorOklch)]],
     ['Style', [t.style]],
     ['Transform', [t.transform]],
@@ -190,11 +234,11 @@ function renderBox(b: BoxInfo): Node[] {
   const diagram = layer('margin', 'margin', b.margin, layer('border', 'border', b.border, layer('padding', 'padding', b.padding, content)));
   const r = (n: number) => Math.round(n * 100) / 100;
   return [el('p', { className: 'sample mono', textContent: b.label }), diagram, table([
-    ['Size', [copyable(`${r(b.rect.width)} × ${r(b.rect.height)}`)]],
-    ['Content', [copyable(`${b.content.width} × ${b.content.height}`)]],
-    ['Margin', [copyable(sidesText(b.margin))]],
+    ['Size', [copyable(`${r(b.rect.width)} × ${r(b.rect.height)}`, LEN('size'))]],
+    ['Content', [copyable(`${b.content.width} × ${b.content.height}`, LEN('size'))]],
+    ['Margin', [copyable(sidesText(b.margin), LEN('m'))]],
     ['Border', [copyable(sidesText(b.border))]],
-    ['Padding', [copyable(sidesText(b.padding))]],
+    ['Padding', [copyable(sidesText(b.padding), LEN('p'))]],
     ['Box sizing', [b.boxSizing]],
     ['Display', [b.display]],
   ])];
@@ -205,7 +249,7 @@ function renderMeasure(m: MeasureInfo): Node[] {
   return [
     el('p', { className: 'sample mono', textContent: `${m.a} → ${m.b}` }),
     m.segments.length
-      ? table(m.segments.map((s): Row => [dir(s), [copyable(`${s.value}px`)]]))
+      ? table(m.segments.map((s): Row => [dir(s), [copyable(`${s.value}px`, LEN('gap'))]]))
       : el('p', { className: 'empty', textContent: 'The elements overlap: no gap to measure.' }),
   ];
 }
@@ -217,19 +261,32 @@ function renderColor(c: ColorInfo): Node[] {
   return [sample, table([
     ['Contrast', [el('strong', { textContent: `${c.ratio}:1` }), ' ', badge('AA', c.aa), ' ', badge('AAA', c.aaa)]],
     ['Text size', [c.large ? 'Large (needs 3:1 for AA)' : 'Normal (needs 4.5:1 for AA)']],
-    ['Text', [swatch(c.fgHex), copyable(c.fgHex)]],
+    ['Text', [swatch(c.fgHex), copyable(c.fgHex, COLOR('text'))]],
     ['', [copyable(c.fgOklch)]],
-    ['Background', [swatch(c.bgHex), copyable(c.bgHex)]],
+    ['Background', [swatch(c.bgHex), copyable(c.bgHex, COLOR('bg'))]],
     ['', [copyable(c.bgOklch)]],
+    ...(c.fix?.token ? [['Nearest token', [swatch(c.fix.token.hex), copyable(c.fix.token.hex, COLOR('text')), ` ${c.fix.token.name} · ${c.fix.token.ratio}:1`]] as Row] : []),
+    ...(c.fix ? [[c.fix.token ? 'Or adjust' : 'Passing colour', [swatch(c.fix.adjusted.hex), copyable(c.fix.adjusted.hex, COLOR('text')), ` ${c.fix.adjusted.ratio}:1 · same hue`]] as Row] : []),
+    ...(c.fix && !c.fix.token && !system ? [['Tip', ['Import your design system (Summary tab) to get the nearest passing token.']] as Row] : []),
     ...(c.approximate ? [['Note', ['Background image or gradient behind the text: ratio is approximate.']] as Row] : []),
-  ])];
+  ]), failingButton()];
+}
+
+/** Outlines every text element on the page that fails WCAG AA. */
+function failingButton() {
+  const b = el('button', { type: 'button', className: 'flag', textContent: 'Flag all failing text on the page' });
+  b.addEventListener('click', async () => {
+    const n = await highlightQuery({ kind: 'contrast-fails' });
+    b.textContent = n === null ? "Can't highlight on this tab" : n ? `${n} failing text element${n === 1 ? '' : 's'} outlined · Esc on the page clears` : 'No failing text on this page';
+  });
+  return b;
 }
 
 function renderLayout(l: LayoutInfo): Node[] {
   const rows: Row[] = [['Display', [l.display]]];
   if (l.kind === 'flex') rows.push(['Direction', [l.flexDirection]], ['Wrap', [l.flexWrap]], ['Justify', [l.justifyContent]], ['Align', [l.alignItems]]);
   if (l.kind === 'grid') rows.push(['Columns', [copyable(l.gridTemplateColumns)]], ['Rows', [copyable(l.gridTemplateRows)]], ['Justify', [l.justifyContent]], ['Align', [l.alignItems]]);
-  rows.push(['Gap', [copyable(l.gap)]], ['Items', [`${l.children}`]]);
+  rows.push(['Gap', [copyable(l.gap, LEN('gap'))]], ['Items', [`${l.children}`]]);
   return [el('p', { className: 'sample mono', textContent: l.label }), table(rows)];
 }
 
@@ -278,7 +335,7 @@ if (EyeDropper) {
       const rgba = parseColor(sRGBHex.startsWith('#') ? hexToRgb(sRGBHex) : sRGBHex);
       if (!rgba) return;
       inspResults.replaceChildren(el('p', { className: 'sample mono', textContent: 'Picked colour' }), table([
-        ['Hex', [swatch(toHex(rgba)), copyable(toHex(rgba))]],
+        ['Hex', [swatch(toHex(rgba)), copyable(toHex(rgba), COLOR())]],
         ['OKLCH', [copyable(formatOklch(rgbToOklch(rgba)))]],
       ]));
     } catch { /* user cancelled */ }
@@ -387,6 +444,12 @@ $<HTMLButtonElement>('#tok-copy').addEventListener('click', async (e) => {
   btn.textContent = 'Copied';
   setTimeout(() => (btn.textContent = 'Copy'), 900);
 });
+$<HTMLButtonElement>('#tok-system').addEventListener('click', async (e) => {
+  if (!tokens) return;
+  await setSystem(fromTokenSet(tokens));
+  (e.currentTarget as HTMLButtonElement).textContent = 'Saved as system';
+  setTimeout(() => ($<HTMLButtonElement>('#tok-system').textContent = 'Use as system'), 1200);
+});
 $<HTMLButtonElement>('#tok-download').addEventListener('click', () => {
   if (!tokens) return;
   const f = FORMATS[tokFormat.value as ExportFormat];
@@ -403,19 +466,75 @@ $<HTMLButtonElement>('#tok-download').addEventListener('click', () => {
 const sumStatus = $<HTMLParagraphElement>('#sum-status');
 const sumResults = $<HTMLElement>('#sum-results');
 
-async function highlightOnPage(item: AuditItem | null) {
-  if (windowId === undefined) return;
-  const res = await browser.runtime.sendMessage({ type: 'audit:highlight', windowId, query: item?.query ?? null } satisfies Msg).catch(() => null);
-  if (item) sumStatus.textContent = res?.ok ? `${res.count} element${res.count === 1 ? '' : 's'} highlighted · Esc on the page clears` : "Can't highlight on this tab.";
+/** Outlines matching elements on the page; returns how many, or null if the tab can't be reached. */
+async function highlightQuery(query: HighlightQuery | null): Promise<number | null> {
+  if (windowId === undefined) return null;
+  const res = await browser.runtime.sendMessage({ type: 'audit:highlight', windowId, query } satisfies Msg).catch(() => null);
+  return res?.ok ? (res.count as number) : null;
 }
 
-function countRows(rows: [string, number][], visual?: (v: string) => Node) {
+async function highlightOnPage(item: AuditItem | null) {
+  const n = await highlightQuery(item?.query ?? null);
+  if (item) sumStatus.textContent = n !== null ? `${n} element${n === 1 ? '' : 's'} highlighted · Esc on the page clears` : "Can't highlight on this tab.";
+}
+
+// ---------- Design system (import, persisted locally) ----------
+let system: DesignSystem | null = null;
+const dsStatus = $<HTMLParagraphElement>('#ds-status');
+const dsRemove = $<HTMLButtonElement>('#ds-remove');
+const dsPasteBox = $<HTMLDivElement>('#ds-paste-box');
+const dsText = $<HTMLTextAreaElement>('#ds-text');
+const dsFile = $<HTMLInputElement>('#ds-file');
+let lastRaw: import('@/core/tokens').RawStyles | null = null;
+
+function renderSystemBar(error?: string) {
+  dsStatus.dataset.state = error ? 'error' : system ? 'ok' : '';
+  dsStatus.textContent = error ?? (system ? `${system.name} · ${describeSystem(system)}${system.skipped ? ` · ${system.skipped} skipped` : ''}` : 'No design system: import tokens to check this page against it.');
+  dsStatus.title = system ? describeSystem(system) : '';
+  dsRemove.hidden = !system;
+}
+
+async function setSystem(ds: DesignSystem | null) {
+  system = ds;
+  await saveDesignSystem(ds);
+  renderSystemBar();
+  if (lastRaw) renderSummary(lastRaw);
+}
+
+function importText(text: string, name?: string) {
+  try {
+    void setSystem(parseDesignSystem(text, name));
+    dsPasteBox.hidden = true;
+    dsText.value = '';
+  } catch (e) {
+    renderSystemBar(e instanceof Error ? e.message : String(e));
+  }
+}
+
+$<HTMLButtonElement>('#ds-import').addEventListener('click', () => dsFile.click());
+dsFile.addEventListener('change', async () => {
+  const file = dsFile.files?.[0];
+  if (file) importText(await file.text(), file.name);
+  dsFile.value = '';
+});
+$<HTMLButtonElement>('#ds-paste').addEventListener('click', () => {
+  dsPasteBox.hidden = !dsPasteBox.hidden;
+  if (!dsPasteBox.hidden) dsText.focus();
+});
+$<HTMLButtonElement>('#ds-use').addEventListener('click', () => importText(dsText.value));
+dsText.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) importText(dsText.value);
+  if (e.key === 'Escape') { dsPasteBox.hidden = true; $<HTMLButtonElement>('#ds-paste').focus(); }
+});
+dsRemove.addEventListener('click', () => void setSystem(null));
+
+function countRows(rows: [string, number][], visual?: (v: string) => Node, spec?: CopySpec) {
   const max = Math.max(1, ...rows.map(([, n]) => n));
   return rows.map(([v, n]) => {
     const bar = el('span', { className: 'bar' });
     bar.style.width = `${Math.max(2, (n / max) * 100)}%`;
     return el('div', { className: 'srow' },
-      el('span', { className: 'name', title: v }, ...(visual ? [visual(v), ' '] : []), v),
+      el('span', { className: 'name', title: v }, ...(visual ? [visual(v), ' '] : []), spec ? copyable(v, spec) : v),
       el('span', {}, bar),
       el('span', { className: 'count', textContent: `${n}×` }));
   });
@@ -432,33 +551,66 @@ async function summariseAndAudit(scrollToAudit = false) {
     sumStatus.textContent = `Can't read this tab. Open a web page, then ${hint}.`;
     return;
   }
-  const s = summarise(res.raw);
-  const a = audit(res.raw);
+  lastRaw = res.raw;
+  renderSummary(res.raw);
+  if (scrollToAudit) $('#audit').scrollIntoView({ block: 'start' });
+}
+
+function issueButton(it: AuditItem) {
+  const b = el('button', { type: 'button', className: 'issue', title: 'Highlight on the page' },
+    el('strong', { textContent: it.title }), el('span', { className: 'count', textContent: `${it.count}×` }),
+    el('span', { className: 'detail', textContent: it.detail }));
+  b.dataset.kind = it.kind;
+  b.addEventListener('click', () => void highlightOnPage(it));
+  return b;
+}
+
+function renderSummary(raw: import('@/core/tokens').RawStyles) {
+  const s = summarise(raw);
+  const a = audit(raw, system?.colors);
+  const sys = system ? checkSystem(raw, system) : null;
+  const issueCount = a.items.length + (sys?.items.length ?? 0);
   sumStatus.dataset.state = 'ok';
-  sumStatus.textContent = `${new URL(res.raw.url).host} · ${res.raw.elements} elements · ${a.items.length} issue${a.items.length === 1 ? '' : 's'}`;
+  sumStatus.textContent = `${new URL(raw.url).host} · ${raw.elements} elements · ${issueCount} issue${issueCount === 1 ? '' : 's'}`;
+
+  let systemGroup: HTMLElement;
+  if (sys && system) {
+    const c = sys.coverage;
+    const meter = (label: string, cov: Coverage): Node[] => {
+      if (!cov.total) return [];
+      const p = pct(cov);
+      const span = el('span', { className: 'cov', textContent: `${label} ${p}%` });
+      span.dataset.level = p >= 90 ? 'high' : p >= 70 ? 'mid' : 'low';
+      return [span];
+    };
+    const coverage = el('p', { className: 'coverage', title: 'Share of uses on this page that match a token' },
+      ...meter('Colours', c.colors), ...meter('Spacing', c.spacing), ...meter('Font sizes', c.fontSizes), ...meter('Radius', c.radius), ...meter('Fonts', c.fonts));
+    systemGroup = group('Design system', `${system.name} · ${sys.items.length} off-system · click to highlight`, [
+      coverage,
+      ...(sys.items.length ? sys.items.map(issueButton) : [el('p', { className: 'ok', textContent: 'Every checked value on this page is in the design system.' })]),
+    ]);
+  } else {
+    const btn = el('button', { type: 'button', textContent: 'Import design system…' });
+    btn.addEventListener('click', () => dsFile.click());
+    systemGroup = group('Design system', 'not imported', [el('p', { className: 'muted', textContent: 'Import W3C Design Tokens JSON, a Tailwind config or CSS variables to flag values that are not in your system.' }), btn], false);
+  }
+  systemGroup.id = 'system';
 
   const issues = a.items.length
-    ? a.items.map((it) => {
-        const b = el('button', { type: 'button', className: 'issue', title: 'Highlight on the page' },
-          el('strong', { textContent: it.title }), el('span', { className: 'count', textContent: `${it.count}×` }),
-          el('span', { className: 'detail', textContent: it.detail }));
-        b.dataset.kind = it.kind;
-        b.addEventListener('click', () => void highlightOnPage(it));
-        return b;
-      })
+    ? a.items.map(issueButton)
     : [el('p', { className: 'ok', textContent: `No issues: spacing sits on a ${a.base}px scale, colours are distinct & text passes AA.` })];
 
   const auditGroup = group('Audit', `${a.items.length} · ${a.base}px scale · click to highlight`, issues);
   auditGroup.id = 'audit';
   sumResults.replaceChildren(
+    systemGroup,
     auditGroup,
     group('Fonts', `${s.fonts.length}`, countRows(s.fonts)),
-    group('Font sizes', `${s.sizes.length}`, countRows(s.sizes)),
+    group('Font sizes', `${s.sizes.length}`, countRows(s.sizes, undefined, LEN('text'))),
     group('Weights', `${s.weights.length}`, countRows(s.weights)),
-    group('Colours', `${s.colors.length}`, countRows(s.colors, (v) => swatch(v))),
-    group('Spacing', `${s.spacing.length}`, countRows(s.spacing)),
+    group('Colours', `${s.colors.length} · click a value to copy`, countRows(s.colors, (v) => swatch(v), COLOR())),
+    group('Spacing', `${s.spacing.length}`, countRows(s.spacing, undefined, LEN('p'))),
   );
-  if (scrollToAudit) auditGroup.scrollIntoView({ block: 'start' });
 }
 
 $<HTMLButtonElement>('#summarise').addEventListener('click', () => void summariseAndAudit());
@@ -478,6 +630,11 @@ async function init() {
   const { version } = browser.runtime.getManifest();
   $('#version').textContent = `v${version}`;
   $<HTMLAnchorElement>('#feedback').href = feedbackUrl(version);
+
+  setFormat(await loadCopyFormat().catch(() => fmt));
+  system = await loadDesignSystem().catch(() => null);
+  renderSystemBar();
+  onDesignSystemChange((ds) => { system = ds; renderSystemBar(); });
 
   const shortcut = await getShortcut();
   $('#shortcut').textContent = shortcut || 'No shortcut';
@@ -515,7 +672,7 @@ async function init() {
 
   document.addEventListener('keydown', (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
-    if ((e.target as HTMLElement).closest('input, select, textarea')) return; // typing a token name
+    if ((e.target as HTMLElement).closest('input, select, textarea')) return; // typing a token name or pasting tokens
     if (e.shiftKey) {
       if (e.key.toLowerCase() === 'c' && lastCode) void navigator.clipboard.writeText(lastCode.css);
       return;
@@ -528,6 +685,7 @@ async function init() {
     else if (k === 'd') showTab('stack');
     else if (k === 'e') { showTab('tokens'); void extract(); }
     else if (k === 'r' && !$('#tab-stack').hidden) void scan();
+    else if (k === 'f') cycleColorFormat();
     else if (e.key === 'Escape' && mode) void startMode(null);
   });
 
