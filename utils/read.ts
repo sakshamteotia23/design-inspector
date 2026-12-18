@@ -46,10 +46,29 @@ export function readColor(el: Element): RawColor {
     fontSize: cs.fontSize,
     fontWeight: cs.fontWeight,
     tag: el.tagName.toLowerCase(),
-    text: (el.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 80),
+    text: textOf(el),
   };
 }
 
+
+/** Visible text as rendered (innerText keeps the gaps between child elements), for previews. */
+export const textOf = (el: Element) =>
+  ((el instanceof HTMLElement ? el.innerText : el.textContent) ?? '').replace(/\s+/g, ' ').trim().slice(0, 80);
+
+/**
+ * Text no one sees: screen-reader-only labels (1px boxes, clip/clip-path), or under an opacity: 0 ancestor
+ * (e.g. "Skip to content" links until focused). Contrast checks skip it.
+ */
+export function visuallyHidden(el: Element): boolean {
+  const r = el.getBoundingClientRect();
+  if (r.width <= 1 || r.height <= 1) return true;
+  const cs = getComputedStyle(el);
+  if (/inset\(\s*50%/.test(cs.clipPath) || /rect\(\s*0(px)?[\s,]+0(px)?[\s,]+0(px)?[\s,]+0(px)?\s*\)/.test(cs.clip)) return true;
+  for (let n: Element | null = el; n; n = n.parentElement) {
+    if (parseFloat(getComputedStyle(n).opacity) === 0) return true;
+  }
+  return false;
+}
 
 export function readCode(el: Element): RawCode {
   const cs = getComputedStyle(el);

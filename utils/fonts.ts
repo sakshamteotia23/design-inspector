@@ -1,5 +1,6 @@
 // Browser-side: works out which family in a font-family stack is actually rendered.
 import { splitFamilies, type RawType } from '@/core/typography';
+import { textOf } from '@/utils/read';
 
 const GENERIC = new Set([
   'serif', 'sans-serif', 'monospace', 'cursive', 'fantasy', 'system-ui', 'math', 'emoji', 'fangsong',
@@ -48,7 +49,7 @@ export function renderedFamily(stack: string, weight: string, style: string): Pi
 /** Reads raw typography from an element without changing it. */
 export function readType(el: Element): RawType {
   const cs = getComputedStyle(el);
-  const text = (el.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 80);
+  const text = textOf(el);
   return {
     fontFamily: cs.fontFamily,
     ...renderedFamily(cs.fontFamily, cs.fontWeight, cs.fontStyle),

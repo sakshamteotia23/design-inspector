@@ -2,7 +2,8 @@
 import type { HighlightQuery } from '@/core/audit';
 import { describeColor } from '@/core/contrast';
 import { parseColor, toHex } from '@/core/color';
-import { readColor } from '@/utils/read';
+import { readColor, visuallyHidden } from '@/utils/read';
+import { firstFamily } from '@/core/design-system';
 
 const MAX = 400;
 let host: HTMLElement | null = null;
@@ -26,16 +27,16 @@ function matches(el: Element, cs: CSSStyleDeclaration, q: HighlightQuery): boole
       return [cs.borderTopLeftRadius, cs.borderTopRightRadius, cs.borderBottomRightRadius, cs.borderBottomLeftRadius]
         .some((v) => v.endsWith('px') && Math.abs(Math.min(parseFloat(v), 9999) - q.px) < 0.01);
     case 'family':
-      return ownText(el) && (cs.fontFamily.split(',')[0] ?? '').trim().replace(/^["']|["']$/g, '').toLowerCase() === q.family;
+      return ownText(el) && firstFamily(cs.fontFamily) === q.family;
     case 'contrast-fails': {
       if (!ownText(el)) return false;
       const c = describeColor(readColor(el));
-      return !c.aa && !c.approximate;
+      return !c.aa && !c.approximate && !visuallyHidden(el);
     }
     case 'contrast': {
       if (!ownText(el)) return false;
       const c = describeColor(readColor(el));
-      return c.fgHex === q.fg && c.bgHex === q.bg;
+      return c.fgHex === q.fg && c.bgHex === q.bg && !visuallyHidden(el);
     }
   }
 }

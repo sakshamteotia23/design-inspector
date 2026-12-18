@@ -2,7 +2,7 @@
 // Reads only (getComputedStyle, CSSOM); never changes the page. Counts are aggregated here to keep messages small.
 import type { RawStyles } from '@/core/tokens';
 import { describeColor } from '@/core/contrast';
-import { readColor } from '@/utils/read';
+import { readColor, visuallyHidden } from '@/utils/read';
 
 const MAX_ELEMENTS = 6000;
 const MAX_VARS = 3000;
@@ -53,7 +53,7 @@ export function collectStyles(): RawStyles {
       bump(families, cs.fontFamily);
       bump(text, [cs.fontSize, cs.fontWeight, cs.lineHeight, cs.letterSpacing, cs.fontFamily].join('|'));
       const c = describeColor(readColor(el));
-      if (!c.aa && !c.approximate) bump(contrastFails, `${c.fgHex}|${c.bgHex}|${c.ratio}|${c.large ? 1 : 0}`);
+      if (!c.aa && !c.approximate && !visuallyHidden(el)) bump(contrastFails, `${c.fgHex}|${c.bgHex}|${c.ratio}|${c.large ? 1 : 0}`);
     }
     bump(colors.background, cs.backgroundColor);
     for (const side of ['Top', 'Right', 'Bottom', 'Left'] as const) {

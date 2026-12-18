@@ -34,7 +34,13 @@ export function toPx(v: unknown): number | null {
   return m[2] === 'rem' || m[2] === 'em' ? n * ROOT_PX : n;
 }
 
-const firstFamily = (stack: string) => (stack.split(',')[0] ?? '').trim().replace(/^["']|["']$/g, '').toLowerCase();
+/**
+ * Primary family, normalised so variants of one font match: "Inter Variable", "InterVariable", "Inter var" & next/font's
+ * "__Inter_a1b2c3" all become "inter".
+ */
+export const firstFamily = (stack: string) => (stack.split(',')[0] ?? '').trim().replace(/^["']|["']$/g, '').toLowerCase()
+  .replace(/^__/, '').replace(/_[0-9a-f]{5,8}$/, '').replace(/_/g, ' ')
+  .replace(/\s*(variable|var|vf)$/, '').replace(/\s*fallback$/, '').trim();
 
 type Bucket = 'color' | 'spacing' | 'fontSize' | 'radius' | 'font' | null;
 
@@ -414,7 +420,7 @@ export function checkSystem(raw: RawStyles, ds: DesignSystem): SystemCheck {
       c.total += n;
       if (onScale(px, list, base)) { c.inSystem += n; continue; }
       const near = nearestLength(px, list, base);
-      items.push({ kind: 'system', title: `${px}px ${label} not in system`, count: n, detail: near ? `nearest ${near.name} (${near.px}px)` : '', query: query(px) });
+      items.push({ kind: 'system', title: `${+px.toFixed(2)}px ${label} not in system`, count: n, detail: near ? `nearest ${near.name} (${near.px}px)` : '', query: query(px) });
     }
   };
   lengths('spacing', raw.spacing.map(([v, n]) => [parseFloat(v), n]), ds.spacing, coverage.spacing, (px) => ({ kind: 'spacing', px }), ds.spacingBase);
