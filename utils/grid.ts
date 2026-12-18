@@ -1,6 +1,6 @@
 // Layout-grid overlay (columns, 8/4 px grids, baselines) in its own closed shadow root.
 // One fixed, pointer-events:none host on <html>: the page's layout & styles are untouched.
-import { columnSpans, DEFAULT_GRID, gridLabel, gridStep, nextGrid, pickContainer, type ContainerCandidate, type GridSpec, type Span } from '@/core/grid';
+import { columnSpans, contentSpan, DEFAULT_GRID, gridLabel, gridStep, insetChild, nextGrid, pickCandidate, pickContainer, type ContainerCandidate, type GridSpec, type Span } from '@/core/grid';
 
 const RED = 'oklch(0.63 0.22 20';
 const CSS = `
@@ -11,25 +11,47 @@ const CSS = `
   font-variant-numeric: tabular-nums; color: #fff; background: oklch(0.22 0.01 260 / 0.9); white-space: nowrap; }
 `;
 const LINE = `${RED} / 0.22)`;
-const MAX_CANDIDATES = 600;
+const MAX_SCANNED = 4000;
 
-/** Centred, max-width elements near the top of the tree: where a page's content container usually is. */
-function candidates(): ContainerCandidate[] {
-  const out: ContainerCandidate[] = [];
-  const els = document.body?.querySelectorAll(':scope > *, :scope > * > *, :scope > * > * > *, :scope > * > * > * > *, :scope > * > * > * > * > *') ?? [];
-  for (let i = 0; i < els.length && i < MAX_CANDIDATES; i++) {
-    const el = els[i]!;
-    const cs = getComputedStyle(el);
-    if (cs.display === 'none' || cs.position === 'fixed') continue;
-    const r = el.getBoundingClientRect();
-    if (!r.width) continue;
-    out.push({
-      left: r.left, width: r.width,
-      paddingLeft: parseFloat(cs.paddingLeft) || 0, paddingRight: parseFloat(cs.paddingRight) || 0,
-      maxWidth: cs.maxWidth !== 'none' && cs.maxWidth !== '100%',
-    });
+const candidate = (el: Element, cs = getComputedStyle(el)): ContainerCandidate => {
+  const r = el.getBoundingClientRect();
+  return {
+    left: r.left, width: r.width,
+    paddingLeft: parseFloat(cs.paddingLeft) || 0, paddingRight: parseFloat(cs.paddingRight) || 0,
+    maxWidth: cs.maxWidth !== 'none' && cs.maxWidth !== '100%',
+  };
+};
+
+/**
+ * Finds the page's content container: the widest centred max-width element anywhere in the tree (breadth first,
+ * skipping hidden & narrow subtrees), then steps into full-width children that add their own side padding.
+ */
+function findContainer(): Span {
+  const vw = document.documentElement.clientWidth;
+  const found: { el: Element; c: ContainerCandidate }[] = [];
+  const queue: Element[] = document.body ? [document.body] : [];
+  for (let i = 0; i < queue.length && i < MAX_SCANNED; i++) {
+    for (const el of queue[i]!.children) {
+      const cs = getComputedStyle(el);
+      if (cs.display === 'none' || cs.position === 'fixed' || cs.visibility === 'hidden') continue;
+      const c = candidate(el, cs);
+      if (c.width < 320 && cs.display !== 'contents') continue; // too narrow to hold the page grid (or its container)
+      found.push({ el, c });
+      queue.push(el);
+    }
   }
-  return out;
+  const best = pickCandidate(found.map((f) => f.c), vw);
+  if (!best) return pickContainer([], vw);
+  let el = found.find((f) => f.c === best)!.el;
+  let span = contentSpan(best);
+  for (let depth = 0; depth < 4; depth++) {
+    const kids = [...el.children].filter((k) => getComputedStyle(k).display !== 'none');
+    const inner = kids.map((k) => ({ k, c: candidate(k) })).find(({ c }) => insetChild(span, c));
+    if (!inner || kids.length > 3) break;
+    el = inner.k;
+    span = contentSpan(inner.c);
+  }
+  return span;
 }
 
 export function createGrid(cb: { onChange(grid: GridSpec | null): void; busy(): boolean }) {
@@ -48,7 +70,7 @@ export function createGrid(cb: { onChange(grid: GridSpec | null): void; busy(): 
   let frame = 0;
 
   function drawColumns() {
-    container ??= pickContainer(candidates(), document.documentElement.clientWidth);
+    container ??= findContainer();
     layer.style.backgroundImage = '';
     layer.replaceChildren(...columnSpans(container, grid!.columns, grid!.gutter).map((s) => {
       const d = Object.assign(document.createElement('div'), { className: 'col' });

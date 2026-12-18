@@ -56,6 +56,24 @@ export interface ContainerCandidate { left: number; width: number; paddingLeft: 
  * Falls back to the viewport minus a breakpoint-based margin.
  */
 export function pickContainer(candidates: ContainerCandidate[], viewport: number): Span {
+  const best = pickCandidate(candidates, viewport);
+  if (best) return contentSpan(best);
+  const margin = viewport < 640 ? 16 : viewport < 1024 ? 24 : 32;
+  return { left: margin, width: Math.max(0, viewport - 2 * margin) };
+}
+
+export const contentSpan = (c: ContainerCandidate): Span => ({ left: c.left + c.paddingLeft, width: c.width - c.paddingLeft - c.paddingRight });
+
+/**
+ * Padding inside the container (e.g. a full-width child adding its own side padding, as on stripe.com):
+ * true when the child fills the container's content box and has side padding of its own.
+ */
+export function insetChild(parent: Span, child: ContainerCandidate): boolean {
+  return Math.abs(child.left - parent.left) <= 1 && Math.abs(child.width - parent.width) <= 1 && (child.paddingLeft > 0 || child.paddingRight > 0);
+}
+
+/** The widest centred max-width candidate, or null. */
+export function pickCandidate(candidates: ContainerCandidate[], viewport: number): ContainerCandidate | null {
   let best: ContainerCandidate | null = null;
   for (const c of candidates) {
     if (!c.maxWidth || c.width < 320 || c.width >= viewport - 1) continue;
@@ -63,7 +81,5 @@ export function pickContainer(candidates: ContainerCandidate[], viewport: number
     if (Math.abs(c.left - right) > 2) continue; // not centred
     if (!best || c.width > best.width) best = c;
   }
-  if (best) return { left: best.left + best.paddingLeft, width: best.width - best.paddingLeft - best.paddingRight };
-  const margin = viewport < 640 ? 16 : viewport < 1024 ? 24 : 32;
-  return { left: margin, width: Math.max(0, viewport - 2 * margin) };
+  return best;
 }
