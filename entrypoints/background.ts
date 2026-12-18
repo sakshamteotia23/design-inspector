@@ -32,13 +32,15 @@ export default defineBackground(() => {
     if (tab?.id !== undefined) void inject(tab.id).catch(() => {});
   });
 
-  // The panel holds a port open; when it closes, stop any inspector overlay left on the page.
+  // The panel holds a port open; when it closes, stop any inspector overlay or grid left on the page.
   browser.runtime.onConnect.addListener((port) => {
     const m = /^panel:(\d+)$/.exec(port.name);
     if (!m) return;
     port.onDisconnect.addListener(() => {
       void browser.tabs.query({ active: true, windowId: Number(m[1]) }).then(([tab]) => {
-        if (tab?.id !== undefined) void browser.tabs.sendMessage(tab.id, { type: 'content:inspect', mode: null } satisfies Msg).catch(() => {});
+        if (tab?.id === undefined) return;
+        void browser.tabs.sendMessage(tab.id, { type: 'content:inspect', mode: null } satisfies Msg).catch(() => {});
+        void browser.tabs.sendMessage(tab.id, { type: 'content:grid', grid: null } satisfies Msg).catch(() => {});
       });
     });
   });
@@ -51,8 +53,11 @@ export default defineBackground(() => {
         .then(sendResponse);
       return true; // async response
     }
-    if (msg.type === 'tokens:collect' || msg.type === 'audit:highlight') {
-      const forward: Msg = msg.type === 'tokens:collect' ? { type: 'content:styles' } : { type: 'content:highlight', query: msg.query };
+    if (msg.type === 'tokens:collect' || msg.type === 'audit:highlight' || msg.type === 'grid:set') {
+      const forward: Msg =
+        msg.type === 'tokens:collect' ? { type: 'content:styles' }
+        : msg.type === 'grid:set' ? { type: 'content:grid', grid: msg.grid }
+        : { type: 'content:highlight', query: msg.query };
       browser.tabs
         .query({ active: true, windowId: msg.windowId })
         .then(async ([tab]) => {

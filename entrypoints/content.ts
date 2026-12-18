@@ -1,10 +1,13 @@
 // Injected on demand by the background (activeTab), never declared for all pages.
-// Answers pings, collects stack signals & runs the inspector overlay (shadow root).
+// Answers pings, collects stack signals & runs the inspector overlay, grid & command palette (shadow roots).
 import type { Msg } from '@/utils/messages';
 import { collect } from '@/utils/collect';
 import { createOverlay } from '@/utils/overlay';
 import { collectStyles } from '@/utils/styles';
 import { highlight } from '@/utils/highlight';
+import { createGrid } from '@/utils/grid';
+import { createPalette } from '@/utils/palette';
+import type { Command } from '@/core/palette';
 
 declare global {
   interface Window { __designInspector?: boolean }
@@ -18,10 +21,29 @@ export default defineContentScript({
     window.__designInspector = true;
 
     const send = (msg: Msg) => void browser.runtime.sendMessage(msg).catch(() => {}); // panel may be closed
+    // Commands come from the panel; copying CSS runs here, where the page has focus & clipboard access.
+    const LOCAL: Command[] = [{ id: 'page:copy-css', label: 'Copy CSS of pinned or hovered element', group: 'Copy', keys: '⇧C' }];
+    const palette = createPalette({
+      list: async () => [...LOCAL, ...((await browser.runtime.sendMessage({ type: 'palette:list' } satisfies Msg).catch(() => null)) as Command[] | null ?? [])],
+      run: (id) => (id === 'page:copy-css' ? void overlay.copyCss() : send({ type: 'palette:run', id })),
+    });
+    const grid = createGrid({
+      onChange: (g) => send({ type: 'grid:changed', grid: g }),
+      busy: () => overlay.mode !== null || palette.isOpen,
+    });
     const overlay = createOverlay({
       onPick: (pick) => send({ type: 'inspect:picked', pick }),
       onMode: (mode) => send({ type: 'inspect:mode', mode }),
+      owns: palette.owns,
+      onKey: (e) => {
+        if (palette.isOpen) return true; // the palette handles its own keys
+        const k = e.key.toLowerCase();
+        if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && k === 'k') { block(e); void palette.open(); return true; }
+        if (!e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && k === 'g') { block(e); grid.cycle(); return true; }
+        return false;
+      },
     });
+    const block = (e: Event) => { e.preventDefault(); e.stopImmediatePropagation(); };
 
     browser.runtime.onMessage.addListener((msg: Msg, _sender, sendResponse) => {
       if (msg.type === 'content:ping') {
@@ -32,6 +54,9 @@ export default defineContentScript({
         sendResponse({ ok: true, count: highlight(msg.query) });
       } else if (msg.type === 'content:styles') {
         sendResponse({ ok: true, raw: collectStyles() });
+      } else if (msg.type === 'content:grid') {
+        grid.set(msg.grid);
+        sendResponse({ ok: true });
       } else if (msg.type === 'content:inspect') {
         if (msg.mode) overlay.start(msg.mode);
         else overlay.stop();
