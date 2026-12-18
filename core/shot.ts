@@ -32,9 +32,12 @@ export function matte(onWhite: Uint8ClampedArray, onBlack: Uint8ClampedArray): U
   for (let i = 0; i < onWhite.length; i += 4) {
     // Alpha from the channel with the largest difference is the most robust to compression noise.
     const d = Math.max(onWhite[i]! - onBlack[i]!, onWhite[i + 1]! - onBlack[i + 1]!, onWhite[i + 2]! - onBlack[i + 2]!);
+    // Pixels outside the captured image (crop past its edge) are empty in both captures: keep them transparent,
+    // or they would read as opaque black (no difference between the white & black captures).
+    const cover = Math.min(onWhite[i + 3]!, onBlack[i + 3]!) / 255;
     const a = Math.min(1, Math.max(0, 1 - d / 255));
-    out[i + 3] = Math.round(a * 255);
-    if (a < 1 / 255) continue;
+    out[i + 3] = Math.round(a * cover * 255);
+    if (a * cover < 1 / 255) continue;
     out[i] = onBlack[i]! / a;
     out[i + 1] = onBlack[i + 1]! / a;
     out[i + 2] = onBlack[i + 2]! / a;

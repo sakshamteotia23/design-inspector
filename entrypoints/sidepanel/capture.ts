@@ -77,7 +77,10 @@ export function createCapture(ctx: CaptureContext) {
         const viewX = kind === 'viewport' ? 0 : region.x;
         const crop = (img: HTMLImageElement) => {
           const k = img.width / b.viewW; // device px per CSS px in the capture
-          return { sx: viewX * k, sy: (step.from - scrollY) * k, sw: region.width * k, sh: (step.to - step.from) * k };
+          // Whole device pixels, clamped to the capture: fractional or out-of-image rows would blend or come out empty.
+          const sx = Math.max(0, Math.round(viewX * k));
+          const sy = Math.max(0, Math.round((step.from - scrollY) * k));
+          return { sx, sy, sw: Math.max(1, Math.min(Math.round(region.width * k), img.width - sx)), sh: Math.max(1, Math.min(Math.round((step.to - step.from) * k), img.height - sy)) };
         };
         const dy = Math.round((step.from - region.y) * scale);
         const dh = Math.round((step.to - step.from) * scale);
