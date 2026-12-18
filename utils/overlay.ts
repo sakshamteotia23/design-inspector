@@ -50,9 +50,10 @@ const HINTS: Record<InspectMode, string> = {
   type: 'Type · click to pin',
   color: 'Colour & contrast · click to pin',
   layout: 'Flex & grid layout · click to pin',
+  edit: 'Visual edit · click an element, then edit it in the panel',
 };
 const MOD = /Mac/i.test(navigator.userAgent) ? '⌘' : 'Ctrl+';
-const KEYS: Record<string, InspectMode> = { i: 'box', m: 'measure', t: 'type', c: 'color', l: 'layout' };
+const KEYS: Record<string, InspectMode> = { i: 'box', m: 'measure', t: 'type', c: 'color', l: 'layout', v: 'edit' };
 
 export function codeFor(el: Element): Code {
   const raw = readCode(el);
@@ -60,7 +61,9 @@ export function codeFor(el: Element): Code {
 }
 
 export interface OverlayCallbacks {
-  onPick(pick: Pick): void;
+  onPick(pick: Pick, el: Element): void;
+  /** Builds the pick for visual edit mode (the editor lives in the content script). */
+  pickEdit(el: Element): Pick;
   onMode(mode: InspectMode | null): void;
   /** Extra page keys (grid, palette). Return true when handled, or when the inspector must ignore the key. */
   onKey?(e: KeyboardEvent): boolean;
@@ -256,6 +259,7 @@ export function createOverlay(cb: OverlayCallbacks) {
       case 'type': return { kind: 'type', info: describeType(readType(el)), code: codeFor(el) };
       case 'color': return { kind: 'color', info: describeColor(readColor(el), tokens), code: codeFor(el) };
       case 'layout': { const box = layoutContainer(el); return { kind: 'layout', info: describeLayout(readLayout(box)), code: codeFor(box) }; }
+      case 'edit': return cb.pickEdit(el);
       default: return { kind: 'box', info: describeBox(readBox(el)), code: codeFor(el) };
     }
   }
@@ -269,21 +273,21 @@ export function createOverlay(cb: OverlayCallbacks) {
       // Alt+click: send the redline to the panel; the reference stays.
       const a = describeBox(readBox(altRef));
       const b = describeBox(readBox(el));
-      cb.onPick({ kind: 'measure', info: { a: a.label, b: b.label, segments: measure(a.rect, b.rect) } });
+      cb.onPick({ kind: 'measure', info: { a: a.label, b: b.label, segments: measure(a.rect, b.rect) } }, el);
       return;
     }
     if (mode === 'measure') {
       if (pinned && pinned !== el) {
         const a = describeBox(readBox(pinned));
         const b = describeBox(readBox(el));
-        cb.onPick({ kind: 'measure', info: { a: a.label, b: b.label, segments: measure(a.rect, b.rect) } });
+        cb.onPick({ kind: 'measure', info: { a: a.label, b: b.label, segments: measure(a.rect, b.rect) } }, el);
         pinned = null; // next click starts a new measurement
       } else {
         pinned = el;
       }
     } else {
       pinned = mode === 'layout' ? layoutContainer(el) : el;
-      cb.onPick(pick(el));
+      cb.onPick(pick(el), pinned ?? el);
     }
     redraw();
   };
@@ -333,7 +337,7 @@ export function createOverlay(cb: OverlayCallbacks) {
     if (mode !== next) pinned = null;
     mode = next;
     // Full help first, then a compact label so it covers less of the page.
-    hint.textContent = `${HINTS[next]} · hold Alt for distances · I M T C L switch · G grid · ${MOD}K commands · Esc exits`;
+    hint.textContent = `${HINTS[next]} · hold Alt for distances · I M T C L V switch · X spec · G grid · ${MOD}K commands · Esc exits`;
     clearTimeout(hintTimer);
     hintTimer = window.setTimeout(() => { if (mode) hint.textContent = `${HINTS[mode].split(' · ')[0]} · Esc exits`; }, 3500);
     redraw();
@@ -360,5 +364,10 @@ export function createOverlay(cb: OverlayCallbacks) {
     cb.onMode(null);
   }
 
-  return { start, stop, copyCss, get mode() { return mode; } };
+  return {
+    start, stop, copyCss, redraw,
+    get mode() { return mode; },
+    /** The pinned element, else the hovered one. */
+    get current(): Element | null { return pinned?.isConnected ? pinned : hovered?.isConnected ? hovered : null; },
+  };
 }

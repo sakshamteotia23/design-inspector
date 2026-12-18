@@ -1,6 +1,6 @@
 # Plan
 
-**Status:** Phases 0–4 & 6 done. Phase 7 (Alt redlines, command palette, grid overlay) built, awaiting test on Mac Chrome. Phase 5 tooling built (v0.1.0, install guide, release workflow, feedback forms); team trial & 2-week feedback pending.
+**Status:** Phases 0–4, 6 & 7 done. Phase 8 (spec sheet, visual edit, breakpoint preview, asset grabber, font licences) built, awaiting test on Mac Chrome. Phase 5 tooling built (v0.1.0, install guide, release workflow, feedback forms); team trial & 2-week feedback pending.
 
 ## Done
 - [x] Product brief & locked decisions (see CLAUDE.md)
@@ -67,6 +67,15 @@
 - [x] Grid & baseline overlay: `G` cycles 12 columns (fitted to the page's centred max-width container, columns & gutter editable) → 8 px grid → 4 px grid → 8 px baseline → 4 px baseline → off; `Esc` hides
 - [ ] User test on Mac Chrome
 - **Done when:** a redline, a grid check or any action takes one keystroke from the page
+
+## Phase 8: Handoff tools (M)
+- [x] Spec sheet export (`X`): pinned component as one-page Markdown: size, spacing, type, colour (hex + OKLCH), tokens from its `var()` rules, :hover/:focus/:active/:disabled states, instances & variant classes; design-system token names when imported
+- [x] Visual edit mode (`V`): edit text, colours, type, padding, margin, gap, radius & opacity live; ↑↓ nudge; copy as CSS diff or CSS; reset element or all
+- [x] Breakpoint preview (`B`): page at 375/768/1440 px (editable) side by side in sandboxed same-origin frames; font-size & spacing scale per width & every value that changes
+- [x] Asset grabber (`Shift+A`): images (largest srcset), inline & file SVGs (cleaned, `<use>` inlined), favicons, og:image, CSS backgrounds; one-click .zip; no new permission (cross-origin files the browser blocks are listed in assets.txt)
+- [x] Font licences (Stack tab): source (Google Fonts, Bunny, Fontsource, Adobe, Font Awesome, Monotype, self-hosted, system) & licence from the host or the bundled Google Fonts list (`core/font-licences.json`, from npm google-font-metadata); "Unknown" when the page doesn't reveal it
+- [ ] User test on Mac Chrome
+- **Done when:** a component's spec, a CSS tweak, a responsive check or the page's assets each take one keystroke
 
 ## Later
 - v2: Figma variables plugin (reuses `core/`), full-stack detection, optional multi-page CLI

@@ -17,9 +17,10 @@
     </header>
     <nav aria-label="Tools" role="tablist">
       <button class="tab" role="tab" data-tab="inspect" aria-selected="true">Inspect</button>
-      <button class="tab" role="tab" data-tab="tokens" aria-selected="false">Tokens <kbd>E</kbd></button>
-      <button class="tab" role="tab" data-tab="summary" aria-selected="false">Summary <kbd>S</kbd></button>
-      <button class="tab" role="tab" data-tab="stack" aria-selected="false">Stack <kbd>D</kbd></button>
+      <button class="tab" role="tab" data-tab="tokens" title="E" aria-selected="false">Tokens <kbd>E</kbd></button>
+      <button class="tab" role="tab" data-tab="summary" title="S" aria-selected="false">Summary <kbd>S</kbd></button>
+      <button class="tab" role="tab" data-tab="handoff" title="H" aria-selected="false">Handoff <kbd>H</kbd></button>
+      <button class="tab" role="tab" data-tab="stack" title="D" aria-selected="false">Stack <kbd>D</kbd></button>
     </nav>
 
     <section id="tab-inspect" role="tabpanel">
@@ -29,6 +30,7 @@
         <button class="mode" data-mode="type" aria-pressed="false">Type <kbd>T</kbd></button>
         <button class="mode" data-mode="color" aria-pressed="false">Colour <kbd>C</kbd></button>
         <button class="mode" data-mode="layout" aria-pressed="false">Layout <kbd>L</kbd></button>
+        <button class="mode" data-mode="edit" aria-pressed="false" title="Visual edit: tweak text, colour & spacing, then copy the CSS diff">Edit <kbd>V</kbd></button>
         <button id="eyedropper" type="button" title="Pick any pixel's colour" hidden>Eyedropper</button>
       </div>
       <div class="formatbar" role="group" aria-label="Copy format">
@@ -90,6 +92,36 @@
         <button id="rescan" type="button" title="Rescan this page (R)">Rescan <kbd>R</kbd></button>
       </div>
       <main id="results" aria-live="polite"></main>
+      <div id="fonts" aria-live="polite"></div>
+    </section>
+
+    <section id="tab-handoff" role="tabpanel" hidden>
+      <details id="hand-spec" class="group hand" open>
+        <summary>Spec sheet <span class="meta">Markdown</span></summary>
+        <div class="toolbar">
+          <p id="spec-status" class="status" role="status">Pin a component on the page (I, then click), then press X.</p>
+          <button id="spec-build" type="button">Spec <kbd>X</kbd></button>
+        </div>
+        <div id="spec-results" aria-live="polite"></div>
+      </details>
+      <details id="hand-bp" class="group hand" open>
+        <summary>Breakpoints <span class="meta">side by side</span></summary>
+        <div class="toolbar">
+          <p id="bp-status" class="status" role="status">This page at mobile, tablet &amp; desktop widths, with the values that change.</p>
+          <label class="num">Widths <input id="bp-widths" type="text" value="375, 768, 1440" spellcheck="false" aria-label="Widths in px, comma separated" /></label>
+          <button id="bp-open" type="button">Preview <kbd>B</kbd></button>
+        </div>
+        <div id="bp-results" aria-live="polite"></div>
+      </details>
+      <details id="hand-assets" class="group hand" open>
+        <summary>Assets <span class="meta">images, SVG, icons</span></summary>
+        <div class="toolbar">
+          <p id="asset-status" class="status" role="status">Every image, SVG, icon &amp; favicon on this page.</p>
+          <button id="asset-find" type="button">Find <kbd>⇧A</kbd></button>
+          <button id="asset-download" type="button" hidden>Download all (.zip)</button>
+        </div>
+        <div id="asset-results" aria-live="polite"></div>
+      </details>
     </section>
     <dialog id="palette" aria-label="Commands">
       <input type="text" role="combobox" aria-expanded="true" aria-controls="palette-list" aria-autocomplete="list" placeholder="Type a command…" spellcheck="false" />

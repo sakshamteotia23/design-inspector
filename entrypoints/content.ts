@@ -8,6 +8,11 @@ import { highlight } from '@/utils/highlight';
 import { createGrid } from '@/utils/grid';
 import { createPalette } from '@/utils/palette';
 import type { Command } from '@/core/palette';
+import { createEditor } from '@/utils/edit';
+import { readSpec } from '@/utils/spec';
+import { collectAssets, fetchFromPage } from '@/utils/assets';
+import { collectFonts } from '@/utils/font-sources';
+import { createBreakpointPreview, DEFAULT_WIDTHS } from '@/utils/breakpoints';
 
 declare global {
   interface Window { __designInspector?: boolean }
@@ -31,8 +36,16 @@ export default defineContentScript({
       onChange: (g) => send({ type: 'grid:changed', grid: g }),
       busy: () => overlay.mode !== null || palette.isOpen,
     });
+    const editor = createEditor();
+    let lastPicked: Element | null = null; // the spec sheet's subject when nothing is pinned
+    const specTarget = () => overlay.current ?? (lastPicked?.isConnected ? lastPicked : null);
+    const preview = createBreakpointPreview({
+      onReport: (report, error) => send({ type: 'breakpoints:report', report, error }),
+      onClose: () => send({ type: 'breakpoints:closed' }),
+    });
     const overlay = createOverlay({
-      onPick: (pick) => send({ type: 'inspect:picked', pick }),
+      onPick: (pick, el) => { lastPicked = el; send({ type: 'inspect:picked', pick }); },
+      pickEdit: (el) => ({ kind: 'edit', info: editor.select(el) }),
       onMode: (mode) => send({ type: 'inspect:mode', mode }),
       owns: palette.owns,
       onKey: (e) => {
@@ -40,6 +53,14 @@ export default defineContentScript({
         const k = e.key.toLowerCase();
         if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && k === 'k') { block(e); void palette.open(); return true; }
         if (!e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && k === 'g') { block(e); grid.cycle(); return true; }
+        if (!e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && k === 'x') {
+          // X: spec sheet of the pinned (else hovered) element, shown in the panel.
+          block(e);
+          const el = specTarget();
+          if (el) send({ type: 'spec:ready', spec: readSpec(el) });
+          return true;
+        }
+        if (!e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && k === 'b') { block(e); overlay.stop(); preview.open(DEFAULT_WIDTHS); return true; }
         return false;
       },
     });
@@ -56,6 +77,27 @@ export default defineContentScript({
         sendResponse({ ok: true, raw: collectStyles() });
       } else if (msg.type === 'content:grid') {
         grid.set(msg.grid);
+        sendResponse({ ok: true });
+      } else if (msg.type === 'content:spec') {
+        const el = specTarget();
+        sendResponse(el ? readSpec(el) : null);
+      } else if (msg.type === 'content:edit') {
+        const st = msg.op === 'set' ? editor.set(msg.prop, msg.value)
+          : msg.op === 'text' ? editor.setText(msg.text)
+          : msg.op === 'reset' ? editor.reset(false)
+          : msg.op === 'reset-all' ? editor.reset(true)
+          : editor.state();
+        overlay.redraw();
+        sendResponse(st);
+      } else if (msg.type === 'content:assets') {
+        sendResponse(collectAssets());
+      } else if (msg.type === 'content:fetch') {
+        void fetchFromPage(msg.url).then(sendResponse);
+        return true; // async
+      } else if (msg.type === 'content:fonts') {
+        sendResponse(collectFonts());
+      } else if (msg.type === 'content:breakpoints') {
+        if (msg.widths) { overlay.stop(); preview.open(msg.widths); } else preview.close();
         sendResponse({ ok: true });
       } else if (msg.type === 'content:inspect') {
         if (msg.mode) overlay.start(msg.mode);
