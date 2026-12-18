@@ -1,4 +1,4 @@
-# Installing Design Inspector (team trial)
+# Installing Design Inspector (v1.0)
 
 Download the latest zip for your browser from the repo's **Releases** page (you need access to the repo). `-chrome.zip` covers every Chromium browser; `-firefox.zip` (or a signed `.xpi`, if attached) covers Firefox & LibreWolf.
 
@@ -33,6 +33,11 @@ The panel's header shows the active shortcut, or "No shortcut" if none is set.
 - Chromium: unzip the new version over the same folder, then click the ↻ reload icon on the extension's card.
 - Firefox signed `.xpi`: install the new file; settings are kept.
 - Firefox temporary: load the new zip again after each restart.
+
+## Figma plugin (Push to Figma)
+1. Download `design-inspector-figma-plugin.zip` from the same release & unzip it.
+2. In the Figma desktop app: *Plugins → Development → Import plugin from manifest…* & pick `manifest.json`.
+3. In the extension's Tokens tab, export **Figma variables (plugin)**, then run the plugin in a Figma file & choose that JSON. Running it again updates the same variables. The plugin has no network access & needs no keys.
 
 ## Feedback
 Use **Feedback** in the panel header. It opens a short form (version is filled in for you). Please send it after about 2 weeks of use. Bugs: open an issue with the *Bug report* form.
