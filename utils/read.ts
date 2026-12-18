@@ -108,3 +108,56 @@ export function svgMarkup(el: Element): string | undefined {
   if (!copy.getAttribute('xmlns')) copy.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
   return copy.outerHTML;
 }
+
+const ident = (s: string) => CSS.escape(s);
+/** Generated or state classes that make poor selectors (CSS modules hashes, Tailwind arbitrary values). */
+const noisyClass = (c: string) => /[:[\]/()]/.test(c) || /^(css|sc|jsx|svelte|emotion)-[\w-]*\d/.test(c) || /__[\w-]{5,}$/.test(c) || /^_[\w]{5,}$/.test(c);
+
+/** A short, readable selector that matches the element: #id, or tag.class chain with :nth-of-type only when needed. */
+export function cssSelector(el: Element): string {
+  if (el.id && !/^\d|[:.]/.test(el.id) && document.querySelectorAll(`#${ident(el.id)}`).length === 1) return `#${ident(el.id)}`;
+  const part = (e: Element) => {
+    const classes = [...e.classList].filter((c) => !noisyClass(c)).slice(0, 3);
+    return e.tagName.toLowerCase() + classes.map((c) => `.${ident(c)}`).join('');
+  };
+  const unique = (sel: string) => { try { return document.querySelectorAll(sel).length === 1; } catch { return false; } };
+  let sel = part(el);
+  if (unique(sel)) return sel;
+  // Prefix ancestors (up to 3) until unique.
+  let node: Element | null = el.parentElement;
+  for (let depth = 0; node && node !== document.documentElement && depth < 3; depth++, node = node.parentElement) {
+    const anc = node.id && !/^\d|[:.]/.test(node.id) ? `#${ident(node.id)}` : part(node);
+    sel = `${anc} > ${sel}`;
+    if (unique(sel)) return sel;
+    if (anc.startsWith('#')) break;
+  }
+  // Still ambiguous (e.g. repeated wrappers, each with one span.line): add :nth-of-type at every level that needs
+  // it, walking up until the selector names this element alone.
+  const nth = (e: Element) => {
+    const same = e.parentElement ? [...e.parentElement.children].filter((c) => c.tagName === e.tagName) : [e];
+    return same.length > 1 ? `${part(e)}:nth-of-type(${same.indexOf(e) + 1})` : part(e);
+  };
+  sel = nth(el);
+  for (node = el.parentElement; node && node !== document.documentElement; node = node.parentElement) {
+    if (unique(sel) && document.querySelector(sel) === el) return sel;
+    if (node.id && !/^\d|[:.]/.test(node.id) && unique(`#${ident(node.id)}`)) return `#${ident(node.id)} > ${sel}`;
+    sel = `${nth(node)} > ${sel}`;
+  }
+  return sel;
+}
+
+/** Calls visit for every rule in readable stylesheets (cross-origin sheets throw & are skipped). */
+export function walkRules(visit: (r: CSSRule, sheet: CSSStyleSheet) => void, doc: Document = document) {
+  const walk = (list: CSSRuleList, sheet: CSSStyleSheet) => {
+    for (const r of list) {
+      visit(r, sheet);
+      if ('cssRules' in r && (r as CSSGroupingRule).cssRules) walk((r as CSSGroupingRule).cssRules, sheet);
+    }
+  };
+  for (const sheet of doc.styleSheets) {
+    try { walk(sheet.cssRules, sheet); } catch { /* cross-origin stylesheet */ }
+  }
+  for (const sheet of doc.adoptedStyleSheets ?? []) {
+    try { walk(sheet.cssRules, sheet); } catch { /* ignore */ }
+  }
+}

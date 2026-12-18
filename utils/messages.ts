@@ -7,8 +7,13 @@ import type { RawStyles } from '@/core/tokens';
 import type { LayoutInfo } from '@/core/layout';
 import type { HighlightQuery } from '@/core/audit';
 import type { GridSpec } from '@/core/grid';
+import type { RawSpec } from '@/core/spec';
+import type { EditProp } from '@/core/edit';
+import type { BpReport } from '@/core/breakpoints';
+import type { EditState } from '@/utils/edit';
+export type { EditState } from '@/utils/edit';
 
-export type InspectMode = 'box' | 'measure' | 'type' | 'color' | 'layout';
+export type InspectMode = 'box' | 'measure' | 'type' | 'color' | 'layout' | 'edit';
 
 /** Copyable code for the picked element. */
 export interface Code { css: string; tailwind: string; svg?: string }
@@ -21,7 +26,8 @@ export type Pick =
   | { kind: 'measure'; info: MeasureInfo }
   | { kind: 'type'; info: TypeInfo; code: Code }
   | { kind: 'color'; info: ColorInfo; code: Code }
-  | { kind: 'layout'; info: LayoutInfo; code: Code };
+  | { kind: 'layout'; info: LayoutInfo; code: Code }
+  | { kind: 'edit'; info: EditState };
 
 /** What the collector must look up; derived from the rules by `requirements()`. */
 export interface CollectRequest {
@@ -59,6 +65,25 @@ export type Msg =
   | { type: 'grid:changed'; grid: GridSpec | null }
   // Command palette on the page: asks the panel for its commands (answer: Command[]) & to run one.
   | { type: 'palette:list' }
-  | { type: 'palette:run'; id: string };
+  | { type: 'palette:run'; id: string }
+  // Generic: panel -> background -> active tab (injects the content script first). Answers with the content's reply.
+  | { type: 'tab:send'; windowId: number; msg: Msg }
+  // Spec sheet: content answers RawSpec | null for the pinned/last picked element; X on the page pushes one.
+  | { type: 'content:spec' }
+  | { type: 'spec:ready'; spec: RawSpec }
+  // Visual edit: content answers EditState; pushes edit:changed after edits made from the page.
+  | { type: 'content:edit'; op: 'state' | 'reset' | 'reset-all' }
+  | { type: 'content:edit'; op: 'set'; prop: EditProp; value: string }
+  | { type: 'content:edit'; op: 'text'; text: string }
+  | { type: 'edit:changed'; state: EditState }
+  // Assets: list (Asset[]) & fetch one from the page's context when the panel can't.
+  | { type: 'content:assets' }
+  | { type: 'content:fetch'; url: string }
+  // Font sources & licences: content answers { fonts: RawFont[]; env: FontEnv }.
+  | { type: 'content:fonts' }
+  // Breakpoint preview: open with widths (null closes); content -> panel with the report & when closed.
+  | { type: 'content:breakpoints'; widths: number[] | null }
+  | { type: 'breakpoints:report'; report: BpReport | null; error?: string }
+  | { type: 'breakpoints:closed' };
 
 export type StylesResult = { ok: true; raw: RawStyles } | { ok: false; error: string };

@@ -36,7 +36,8 @@ function findContainer(): Span {
       if (cs.display === 'none' || cs.position === 'fixed' || cs.visibility === 'hidden') continue;
       const c = candidate(el, cs);
       if (c.width < 320 && cs.display !== 'contents') continue; // too narrow to hold the page grid (or its container)
-      found.push({ el, c });
+      // Absolutely positioned layers (hero shaders, backdrops) are decoration, not the content container.
+      if (cs.position !== 'absolute') found.push({ el, c });
       queue.push(el);
     }
   }
@@ -51,7 +52,52 @@ function findContainer(): Span {
     el = inner.k;
     span = contentSpan(inner.c);
   }
-  return span;
+  return fitsContent(span, vw) ?? span;
+}
+
+/**
+ * Checks the container against where body text actually starts in the first screen. Full-width layouts (content to
+ * 24 px from the edges) may still have a narrower centred block somewhere; when most first-screen text sits
+ * outside the picked span AND the most common text left edge is left of it, use that edge symmetrically.
+ * Nav & header-chrome items are ignored: logos & menus often sit closer to the edge than the content. Returns null
+ * when the span fits.
+ */
+function fitsContent(span: Span, vw: number): Span | null {
+  const lefts: number[] = [];
+  const rights: number[] = [];
+  for (const el of document.body?.querySelectorAll('h1, h2, h3, p, li, a, button') ?? []) {
+    if (lefts.length >= 300) break;
+    if (inChrome(el)) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width < 8 || r.height < 8 || r.top > innerHeight || r.bottom < 0 || r.width > vw * 0.98) continue;
+    const cs = getComputedStyle(el);
+    if (cs.visibility === 'hidden' || cs.position === 'fixed') continue;
+    lefts.push(r.left);
+    rights.push(r.right);
+  }
+  if (lefts.length < 5) return null;
+  const outside = lefts.filter((l, i) => l < span.left - 4 || rights[i]! > span.left + span.width + 4).length;
+  if (outside / lefts.length < 0.3) return null;
+  const left = Math.max(0, modalEdge(lefts));
+  if (left >= span.left - 4) return null; // text starts inside the container: keep it
+  return left * 2 < vw - 320 ? { left, width: vw - 2 * left } : null;
+}
+
+/** Inside nav, or a header/banner that is only site chrome (a header holding the page's h1 is the hero). */
+function inChrome(el: Element): boolean {
+  if (el.closest('nav, [role="navigation"]')) return true;
+  const head = el.closest('header, [role="banner"]');
+  return !!head && !head.querySelector('h1');
+}
+
+/** Most common edge (to the pixel), ties to the leftmost. */
+function modalEdge(xs: number[]): number {
+  const counts = new Map<number, number>();
+  for (const x of xs) counts.set(Math.round(x), (counts.get(Math.round(x)) ?? 0) + 1);
+  let best = Infinity;
+  let n = 0;
+  for (const [x, c] of counts) if (c > n || (c === n && x < best)) { best = x; n = c; }
+  return best;
 }
 
 export function createGrid(cb: { onChange(grid: GridSpec | null): void; busy(): boolean }) {

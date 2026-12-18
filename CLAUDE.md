@@ -20,7 +20,7 @@ utils/         Browser-side helpers (collect.ts gathers page signals)
 entrypoints/   WXT entrypoints
   background.ts    shortcuts, message routing only; holds NO state (MV3 workers get killed)
   content.ts       overlay (hover, measure) + raw style collection
-  sidepanel/       summary, Stack tab, Token Extractor review & export
+  sidepanel/       summary, Stack tab (+ font licences), Token Extractor, Handoff tab (spec, breakpoints, assets)
 ```
 - Heavy work (clustering) runs in a Web Worker inside the side panel, never on the page thread.
 - Do NOT use Chrome's Offscreen Documents API (Chrome-only).
@@ -37,7 +37,7 @@ entrypoints/   WXT entrypoints
 - Detection rules live in `core/stack-rules.json`; edit rules there, not in code.
 
 ## Shortcuts
-`Alt+Shift+D` toggle · `I` inspect · `M` measure · `T` type · `C` colour · `L` layout · `S` summary · `A` audit · `Shift+C` copy code · `Esc` exit · `E` extract tokens · `D` stack detection · `R` rescan stack · `F` cycle copy colour format · `G` cycle grid overlay · hold `Alt` redline distances · `⌘K`/`Ctrl+K` command palette
+`Alt+Shift+D` toggle · `I` inspect · `M` measure · `T` type · `C` colour · `L` layout · `V` visual edit · `S` summary · `A` audit · `Shift+C` copy code · `X` spec sheet · `B` breakpoint preview · `Shift+A` assets · `H` handoff tab · `Esc` exit · `E` extract tokens · `D` stack detection · `R` rescan stack · `F` cycle copy colour format · `G` cycle grid overlay · hold `Alt` redline distances · `⌘K`/`Ctrl+K` command palette
 
 ## Commands
 - `npm run dev` (Chrome) · `npm run dev:firefox`

@@ -41,6 +41,7 @@ export default defineBackground(() => {
         if (tab?.id === undefined) return;
         void browser.tabs.sendMessage(tab.id, { type: 'content:inspect', mode: null } satisfies Msg).catch(() => {});
         void browser.tabs.sendMessage(tab.id, { type: 'content:grid', grid: null } satisfies Msg).catch(() => {});
+        void browser.tabs.sendMessage(tab.id, { type: 'content:breakpoints', widths: null } satisfies Msg).catch(() => {});
       });
     });
   });
@@ -53,9 +54,10 @@ export default defineBackground(() => {
         .then(sendResponse);
       return true; // async response
     }
-    if (msg.type === 'tokens:collect' || msg.type === 'audit:highlight' || msg.type === 'grid:set') {
+    if (msg.type === 'tokens:collect' || msg.type === 'audit:highlight' || msg.type === 'grid:set' || msg.type === 'tab:send') {
       const forward: Msg =
-        msg.type === 'tokens:collect' ? { type: 'content:styles' }
+        msg.type === 'tab:send' ? msg.msg
+        : msg.type === 'tokens:collect' ? { type: 'content:styles' }
         : msg.type === 'grid:set' ? { type: 'content:grid', grid: msg.grid }
         : { type: 'content:highlight', query: msg.query };
       browser.tabs

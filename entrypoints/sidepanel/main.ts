@@ -19,6 +19,8 @@ import { loadGridPrefs, saveGridPrefs } from '@/utils/settings';
 import { createPanelPalette, type PanelCommand } from './palette';
 import './features.css';
 import './tools.css';
+import './handoff.css';
+import { createHandoff } from './handoff';
 
 const rules = stackRules.rules as Rule[];
 const categories: Record<string, string> = stackRules.categories;
@@ -102,10 +104,11 @@ async function scan() {
   const found = detect(rules, res.snapshot);
   setStatus(`${new URL(res.url).host} · ${found.length} detected`, 'ok');
   render(found);
+  void handoff.scanFonts();
 }
 
 // ---------- Tabs ----------
-type Tab = 'inspect' | 'tokens' | 'summary' | 'stack';
+type Tab = 'inspect' | 'tokens' | 'summary' | 'handoff' | 'stack';
 let scanned = false;
 
 function showTab(tab: Tab) {
@@ -113,6 +116,7 @@ function showTab(tab: Tab) {
   $('#tab-inspect').hidden = tab !== 'inspect';
   $('#tab-tokens').hidden = tab !== 'tokens';
   $('#tab-summary').hidden = tab !== 'summary';
+  $('#tab-handoff').hidden = tab !== 'handoff';
   $('#tab-stack').hidden = tab !== 'stack';
   if (tab === 'stack' && !scanned) { scanned = true; void scan(); }
 }
@@ -127,6 +131,7 @@ const MODE_HINT: Record<InspectMode, string> = {
   type: 'Hover text · click to pin',
   color: 'Hover text · click to pin',
   layout: 'Hover inside a flex or grid container · click to pin',
+  edit: 'Click an element, then change its text, colour or spacing here',
 };
 let mode: InspectMode | null = null;
 
@@ -134,7 +139,7 @@ function setMode(next: InspectMode | null, note?: string) {
   mode = next;
   for (const b of modeButtons) b.setAttribute('aria-pressed', String(b.dataset.mode === next));
   inspStatus.dataset.state = note ? 'error' : next ? 'on' : '';
-  inspStatus.textContent = note ?? (next ? `${MODE_HINT[next]} · hold Alt for distances · Esc exits` : 'Pick a tool: I box · M measure · T type · C colour · L layout');
+  inspStatus.textContent = note ?? (next ? `${MODE_HINT[next]} · hold Alt for distances · Esc exits` : 'Pick a tool: I box · M measure · T type · C colour · L layout · V edit');
 }
 
 async function startMode(next: InspectMode | null) {
@@ -296,6 +301,7 @@ function renderLayout(l: LayoutInfo): Node[] {
 }
 
 let lastCode: Code | null = null;
+let lastPickKind: Pick['kind'] | null = null;
 
 function copyButton(label: string, text: string) {
   const b = el('button', { type: 'button', textContent: label });
@@ -323,8 +329,10 @@ function renderPick(p: Pick) {
     : p.kind === 'box' ? renderBox(p.info)
     : p.kind === 'measure' ? renderMeasure(p.info)
     : p.kind === 'layout' ? renderLayout(p.info)
+    : p.kind === 'edit' ? handoff.renderEdit(p.info)
     : renderColor(p.info);
   lastCode = 'code' in p ? p.code : null;
+  lastPickKind = p.kind;
   inspResults.replaceChildren(...nodes, ...(lastCode ? renderCode(lastCode) : []));
 }
 
@@ -720,9 +728,26 @@ for (const input of [gridCols, gridGutter]) {
 
 // ---------- Command palette (⌘K / Ctrl+K): every action, searchable ----------
 const MOD = isMac ? '⌘' : 'Ctrl ';
-const MODE_LABEL: Record<InspectMode, string> = { box: 'Box model', measure: 'Measure distance', type: 'Type', color: 'Colour & contrast', layout: 'Flex & grid layout' };
-const MODE_KEY: Record<InspectMode, string> = { box: 'I', measure: 'M', type: 'T', color: 'C', layout: 'L' };
-const TAB_LABEL: Record<Tab, string> = { inspect: 'Inspect', tokens: 'Tokens', summary: 'Summary', stack: 'Stack' };
+const MODE_LABEL: Record<InspectMode, string> = { box: 'Box model', measure: 'Measure distance', type: 'Type', color: 'Colour & contrast', layout: 'Flex & grid layout', edit: 'Visual edit: text, colour & spacing' };
+const MODE_KEY: Record<InspectMode, string> = { box: 'I', measure: 'M', type: 'T', color: 'C', layout: 'L', edit: 'V' };
+const TAB_LABEL: Record<Tab, string> = { inspect: 'Inspect', tokens: 'Tokens', summary: 'Summary', handoff: 'Handoff', stack: 'Stack' };
+
+// ---------- Handoff: spec sheet, visual edit, breakpoints, assets, font licences ----------
+const handoff = createHandoff({
+  windowId: () => windowId,
+  system: () => system,
+  hint: () => hint,
+  showTab: (t) => showTab(t),
+  startEdit: () => startMode('edit'),
+  startBox: async (note) => { if (mode !== 'box') await startMode('box'); inspStatus.textContent = note; },
+});
+handoff.setRerender((st) => { if (lastPickKind === 'edit') inspResults.replaceChildren(...handoff.renderEdit(st)); });
+$<HTMLButtonElement>('#spec-build').addEventListener('click', () => void handoff.buildSpec());
+$<HTMLButtonElement>('#bp-open').addEventListener('click', () => void handoff.openBreakpoints());
+$<HTMLInputElement>('#bp-widths').addEventListener('keydown', (e) => { if (e.key === 'Enter') void handoff.openBreakpoints(); });
+$<HTMLButtonElement>('#asset-find').addEventListener('click', () => void handoff.findAssets());
+$<HTMLButtonElement>('#asset-download').addEventListener('click', () => void handoff.downloadAssets());
+const toggleBreakpoints = () => (handoff.bpOpen ? handoff.closeBreakpoints() : handoff.openBreakpoints());
 
 function commands(): PanelCommand[] {
   const out: PanelCommand[] = [];
@@ -750,6 +775,19 @@ function commands(): PanelCommand[] {
     { id: 'ds:import', group: 'Design system', label: 'Import tokens file…', panelOnly: true, run: () => { showTab('summary'); dsFile.click(); } },
     { id: 'ds:paste', group: 'Design system', label: 'Paste tokens', panelOnly: true, run: () => { showTab('summary'); dsPasteBox.hidden = false; dsText.focus(); } },
     { id: 'ds:remove', group: 'Design system', label: 'Remove design system', when: () => system !== null, run: () => setSystem(null) },
+    { id: 'spec:build', group: 'Handoff', label: 'Spec sheet of pinned component', keys: 'X', run: () => handoff.buildSpec() },
+    { id: 'spec:copy', group: 'Handoff', label: 'Copy spec sheet as Markdown', panelOnly: true, when: () => handoff.hasSpec, run: () => navigator.clipboard.writeText(handoff.specMd).then(() => flash('Copied spec')) },
+    { id: 'edit:start', group: 'Handoff', label: 'Visual edit: tweak text, colour & spacing', keys: 'V', run: () => { showTab('inspect'); return mode === 'edit' ? undefined : startMode('edit'); } },
+    { id: 'edit:diff', group: 'Handoff', label: 'Copy visual edits as CSS diff', panelOnly: true, when: () => handoff.editCount > 0, run: () => navigator.clipboard.writeText(handoff.editDiff()).then(() => flash('Copied diff')) },
+    { id: 'edit:css', group: 'Handoff', label: 'Copy visual edits as CSS', panelOnly: true, when: () => handoff.editCount > 0, run: () => navigator.clipboard.writeText(handoff.editCss()).then(() => flash('Copied CSS')) },
+    { id: 'edit:reset', group: 'Handoff', label: 'Reset all visual edits', when: () => handoff.editCount > 0, run: () => handoff.resetEdits() },
+    { id: 'bp:open', group: 'Handoff', label: 'Breakpoint preview: mobile, tablet & desktop', keys: 'B', run: () => handoff.openBreakpoints() },
+    { id: 'bp:close', group: 'Handoff', label: 'Close breakpoint preview', keys: 'Esc', when: () => handoff.bpOpen, run: () => handoff.closeBreakpoints() },
+    { id: 'bp:copy', group: 'Handoff', label: 'Copy breakpoint changes as Markdown', panelOnly: true, when: () => handoff.bpReport !== null, run: () => navigator.clipboard.writeText(handoff.bpMarkdown()).then(() => flash('Copied breakpoints')) },
+    { id: 'assets:find', group: 'Handoff', label: 'Find images, SVGs, icons & favicons', keys: '⇧A', run: () => handoff.findAssets() },
+    { id: 'assets:download', group: 'Handoff', label: 'Download all assets (.zip)', run: () => { showTab('handoff'); return handoff.downloadAssets(); } },
+    { id: 'fonts:licences', group: 'Stack', label: 'Font sources & licences', run: () => { showTab('stack'); scanned = true; return scan(); } },
+    { id: 'fonts:copy', group: 'Stack', label: 'Copy font licences as Markdown', panelOnly: true, when: () => handoff.hasFonts, run: () => navigator.clipboard.writeText(handoff.fontsMarkdown()).then(() => flash('Copied font licences')) },
     { id: 'stack:show', group: 'Stack', label: 'Detect stack', keys: 'D', run: () => showTab('stack') },
     { id: 'stack:rescan', group: 'Stack', label: 'Rescan stack', keys: 'R', run: () => { showTab('stack'); scanned = true; return scan(); } },
     { id: 'copy:css', group: 'Copy', label: 'Copy CSS of last pick', keys: '⇧C', panelOnly: true, when: () => lastCode !== null, run: () => navigator.clipboard.writeText(lastCode!.css).then(() => flash('Copied CSS')) },
@@ -772,7 +810,7 @@ const palette = createPanelPalette(commands);
 $<HTMLButtonElement>('#palette-open').addEventListener('click', () => palette.open());
 
 // ---------- Init ----------
-const PANEL_KEYS: Record<string, InspectMode> = { i: 'box', m: 'measure', t: 'type', c: 'color', l: 'layout' };
+const PANEL_KEYS: Record<string, InspectMode> = { i: 'box', m: 'measure', t: 'type', c: 'color', l: 'layout', v: 'edit' };
 const isPaletteKey = (e: KeyboardEvent) => (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k';
 
 // Feedback goes to the repo's issue tracker. Only version & browser are prefilled: never the page URL.
@@ -817,6 +855,14 @@ async function init() {
       sendResponse(palette.forPage()); // the on-page palette (⌘K while inspecting)
     } else if (msg.type === 'palette:run') {
       palette.run(msg.id);
+    } else if (msg.type === 'spec:ready') {
+      handoff.showSpec(msg.spec); // X on the page
+    } else if (msg.type === 'edit:changed') {
+      handoff.onEditState(msg.state, true);
+    } else if (msg.type === 'breakpoints:report') {
+      handoff.onBpReport(msg.report, msg.error);
+    } else if (msg.type === 'breakpoints:closed') {
+      handoff.onBpClosed();
     }
   });
 
@@ -824,6 +870,7 @@ async function init() {
   browser.tabs.onActivated.addListener((info) => {
     if (info.windowId !== windowId) return;
     setMode(null);
+    handoff.onBpClosed();
     showGrid(null);
     if (scanned) void scan();
   });
@@ -845,6 +892,7 @@ async function init() {
     if ((e.target as HTMLElement).closest('input, select, textarea')) return; // typing a token name or pasting tokens
     if (e.shiftKey) {
       if (e.key.toLowerCase() === 'c' && lastCode) void navigator.clipboard.writeText(lastCode.css);
+      if (e.key.toLowerCase() === 'a') void handoff.findAssets();
       return;
     }
     const k = e.key.toLowerCase();
@@ -857,6 +905,10 @@ async function init() {
     else if (k === 'r' && !$('#tab-stack').hidden) void scan();
     else if (k === 'f') cycleColorFormat();
     else if (k === 'g') void cycleGrid();
+    else if (k === 'x') void handoff.buildSpec();
+    else if (k === 'b') void toggleBreakpoints();
+    else if (k === 'h') showTab('handoff');
+    else if (e.key === 'Escape' && handoff.bpOpen) void handoff.closeBreakpoints();
     else if (e.key === 'Escape' && mode) void startMode(null);
     else if (e.key === 'Escape' && grid) void setGrid(null);
   });
