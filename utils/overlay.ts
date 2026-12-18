@@ -15,6 +15,8 @@ import { layoutContainer, readBox, readCode, readColor, readLayout, svgMarkup } 
 const BLUE = 'oklch(0.65 0.2 255';
 const CSS = `
 :host { all: initial; }
+/* Hint bar: moves to the top when the pointer comes near, so it never sits on what you're inspecting. */
+.hint.dodge { top: 12px; bottom: auto; }
 .tip.fail { background: oklch(0.45 0.18 25 / 0.96); max-width: 640px; } /* failing contrast in colour mode */
 div { position: fixed; pointer-events: none; box-sizing: border-box; display: none; }
 .outline { outline: 1px solid ${BLUE}); background: ${BLUE} / 0.08); }
@@ -82,6 +84,16 @@ export function createOverlay(cb: OverlayCallbacks) {
   let hovered: Element | null = null;
   let pinned: Element | null = null;
   let frame = 0;
+  let hintTimer = 0;
+  /** Puts the hint bar at the bottom-right, or the top-right while the pointer is near the bottom spot (and back). */
+  function dodgeHint(x: number, y: number) {
+    const { width, height } = hint.getBoundingClientRect();
+    const nearX = x > innerWidth - 12 - width - 64;
+    const nearBottom = nearX && y > innerHeight - 12 - height - 64;
+    const nearTop = nearX && y < 12 + height + 64;
+    if (nearBottom) hint.classList.add('dodge');
+    else if (nearTop) hint.classList.remove('dodge');
+  }
 
   const show = (d: HTMLElement, r: Rect, extra: Partial<CSSStyleDeclaration> = {}) =>
     Object.assign(d.style, { display: 'block', left: `${r.left}px`, top: `${r.top}px`, width: `${Math.max(0, r.width)}px`, height: `${Math.max(0, r.height)}px`, ...extra });
@@ -178,6 +190,7 @@ export function createOverlay(cb: OverlayCallbacks) {
   };
 
   const onMove = (e: MouseEvent) => {
+    dodgeHint(e.clientX, e.clientY);
     cancelAnimationFrame(frame);
     frame = requestAnimationFrame(() => {
       const el = targetAt(e.clientX, e.clientY);
@@ -256,7 +269,10 @@ export function createOverlay(cb: OverlayCallbacks) {
     }
     if (mode !== next) pinned = null;
     mode = next;
+    // Full help first, then a compact label so it covers less of the page.
     hint.textContent = `${HINTS[next]} · I M T C L switch · Shift+C copy CSS · Esc exits`;
+    clearTimeout(hintTimer);
+    hintTimer = window.setTimeout(() => { if (mode) hint.textContent = `${HINTS[mode].split(' · ')[0]} · Esc exits`; }, 3500);
     redraw();
     cb.onMode(mode);
   }
@@ -265,6 +281,8 @@ export function createOverlay(cb: OverlayCallbacks) {
     if (!mode) return;
     mode = null;
     cancelAnimationFrame(frame);
+    clearTimeout(hintTimer);
+    hint.classList.remove('dodge');
     removeEventListener('mousemove', onMove, true);
     removeEventListener('click', onClick, true);
     removeEventListener('keydown', onKey, true);

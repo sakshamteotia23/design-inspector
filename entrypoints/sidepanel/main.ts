@@ -12,7 +12,8 @@ import stackRules from '@/core/stack-rules.json';
 import { COLOR_FORMATS, DEFAULT_FORMAT, LENGTH_FORMATS, formatValue, type ColorFormat, type CopyFormat, type CopySpec, type LengthFormat } from '@/core/formats';
 import { checkSystem, describeSystem, fromTokenSet, parseDesignSystem, pct, type Coverage, type DesignSystem } from '@/core/design-system';
 import type { HighlightQuery } from '@/core/audit';
-import { loadCopyFormat, loadDesignSystem, onDesignSystemChange, saveCopyFormat, saveDesignSystem } from '@/utils/settings';
+import { loadCopyFormat, loadDesignSystem, loadDismissed, onDesignSystemChange, saveCopyFormat, saveDesignSystem, saveDismissed } from '@/utils/settings';
+import { bySeverity, rank, SEVERITY_LABEL, type Ranked } from '@/core/triage';
 import './features.css';
 
 const rules = stackRules.rules as Rule[];
@@ -552,26 +553,66 @@ async function summariseAndAudit(scrollToAudit = false) {
     return;
   }
   lastRaw = res.raw;
+  dismissedHost = new URL(res.raw.url).host;
+  dismissed = await loadDismissed(dismissedHost).catch(() => new Set<string>());
   renderSummary(res.raw);
-  if (scrollToAudit) $('#audit').scrollIntoView({ block: 'start' });
+  if (scrollToAudit) $('#top').scrollIntoView({ block: 'start' });
 }
 
-function issueButton(it: AuditItem) {
+// Issues dismissed on this site (by host, saved locally), so re-runs only show what's left.
+let dismissed = new Set<string>();
+let dismissedHost = '';
+
+async function setDismissed(next: Set<string>, focusAfter?: string) {
+  dismissed = next;
+  await saveDismissed(dismissedHost, dismissed);
+  if (lastRaw) renderSummary(lastRaw);
+  if (focusAfter) document.querySelector<HTMLElement>(focusAfter)?.focus();
+}
+
+/** One finding: the row highlights it on the page; × dismisses it on this site. */
+function issueRow(it: Ranked) {
   const b = el('button', { type: 'button', className: 'issue', title: 'Highlight on the page' },
     el('strong', { textContent: it.title }), el('span', { className: 'count', textContent: `${it.count}×` }),
     el('span', { className: 'detail', textContent: it.detail }));
   b.dataset.kind = it.kind;
+  b.dataset.severity = it.severity;
   b.addEventListener('click', () => void highlightOnPage(it));
-  return b;
+  const x = el('button', { type: 'button', className: 'dismiss', textContent: '×', title: 'Dismiss on this site' });
+  x.setAttribute('aria-label', `Dismiss "${it.title}" on this site`);
+  x.addEventListener('click', () => {
+    // Keep keyboard focus in the list: move to the next row's dismiss button (or the Run button).
+    const next = x.closest('.irow')?.nextElementSibling?.querySelector<HTMLElement>('.issue');
+    void setDismissed(new Set([...dismissed, it.key]), next ? undefined : '#summarise').then(() => {
+      if (next?.dataset.key) document.querySelector<HTMLElement>(`.issue[data-key="${CSS.escape(next.dataset.key)}"]`)?.focus();
+    });
+  });
+  b.dataset.key = it.key;
+  return el('div', { className: 'irow' }, b, x);
+}
+
+/** Findings split into Must fix / Should fix / Minor; Minor starts collapsed when there are many. */
+function severitySections(items: Ranked[]): Node[] {
+  return bySeverity(items).map(([sev, list]) => {
+    const d = el('details', { className: 'sev', open: sev !== 'low' || list.length <= 5 },
+      el('summary', {}, el('span', { className: 'sev-dot' }), `${SEVERITY_LABEL[sev]} `, el('span', { className: 'meta', textContent: `${list.length}` })),
+      ...list.map(issueRow));
+    d.dataset.severity = sev;
+    return d;
+  });
 }
 
 function renderSummary(raw: import('@/core/tokens').RawStyles) {
   const s = summarise(raw);
   const a = audit(raw, system?.colors);
   const sys = system ? checkSystem(raw, system) : null;
-  const issueCount = a.items.length + (sys?.items.length ?? 0);
+  const sysRanked = rank(sys?.items ?? [], dismissed);
+  const audRanked = rank(a.items, dismissed);
+  const all = rank([...(sys?.items ?? []), ...a.items], dismissed);
+  const issueCount = all.items.length;
+  const high = all.items.filter((i) => i.severity === 'high').length;
   sumStatus.dataset.state = 'ok';
-  sumStatus.textContent = `${new URL(raw.url).host} · ${raw.elements} elements · ${issueCount} issue${issueCount === 1 ? '' : 's'}`;
+  sumStatus.textContent = `${new URL(raw.url).host} · ${raw.elements} elements · ${issueCount} issue${issueCount === 1 ? '' : 's'}${high ? ` · ${high} must fix` : ''}`;
 
   let systemGroup: HTMLElement;
   if (sys && system) {
@@ -587,7 +628,7 @@ function renderSummary(raw: import('@/core/tokens').RawStyles) {
       ...meter('Colours', c.colors), ...meter('Spacing', c.spacing), ...meter('Font sizes', c.fontSizes), ...meter('Radius', c.radius), ...meter('Fonts', c.fonts));
     systemGroup = group('Design system', `${system.name} · ${sys.items.length} off-system · click to highlight`, [
       coverage,
-      ...(sys.items.length ? sys.items.map(issueButton) : [el('p', { className: 'ok', textContent: 'Every checked value on this page is in the design system.' })]),
+      ...(sysRanked.items.length ? severitySections(sysRanked.items) : [el('p', { className: 'ok', textContent: sys.items.length ? 'Every remaining off-system value is dismissed.' : 'Every checked value on this page is in the design system.' })]),
     ]);
   } else {
     const btn = el('button', { type: 'button', textContent: 'Import design system…' });
@@ -596,13 +637,28 @@ function renderSummary(raw: import('@/core/tokens').RawStyles) {
   }
   systemGroup.id = 'system';
 
-  const issues = a.items.length
-    ? a.items.map(issueButton)
-    : [el('p', { className: 'ok', textContent: `No issues: spacing sits on a ${a.base}px scale, colours are distinct & text passes AA.` })];
+  const issues = audRanked.items.length
+    ? severitySections(audRanked.items)
+    : [el('p', { className: 'ok', textContent: a.items.length ? 'Every remaining audit issue is dismissed.' : `No issues: spacing sits on a ${a.base}px scale, colours are distinct & text passes AA.` })];
 
-  const auditGroup = group('Audit', `${a.items.length} · ${a.base}px scale · click to highlight`, issues);
+  const auditGroup = group('Audit', `${audRanked.items.length} · ${a.base}px scale · click to highlight`, issues);
   auditGroup.id = 'audit';
+
+  // Top 5 across both lists: what to fix first.
+  const top = all.items.slice(0, 5);
+  const topGroup = group('Top issues', top.length ? `fix these first · ${issueCount} in total` : 'none', top.length
+    ? top.map(issueRow)
+    : [el('p', { className: 'ok', textContent: 'Nothing left to fix on this page.' })]);
+  topGroup.id = 'top';
+  const restore: Node[] = [];
+  if (all.dismissed) {
+    const r = el('button', { type: 'button', className: 'restore', textContent: `${all.dismissed} dismissed on ${dismissedHost} · Restore` });
+    r.addEventListener('click', () => void setDismissed(new Set(), '#summarise'));
+    restore.push(el('p', { className: 'muted' }, r));
+  }
   sumResults.replaceChildren(
+    topGroup,
+    ...restore,
     systemGroup,
     auditGroup,
     group('Fonts', `${s.fonts.length}`, countRows(s.fonts)),

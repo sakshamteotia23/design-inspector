@@ -51,3 +51,29 @@ button.copy[data-copied] { color: var(--ok, oklch(0.6 0.15 150)); }
 
 /* `hidden` must win over display rules on buttons & boxes. */
 [hidden] { display: none !important; }
+
+/* ---------- Triage: top issues, severity, dismiss ---------- */
+.irow { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; border-bottom: 1px solid var(--line, #8884); }
+.irow .issue { border-bottom: 0; margin-right: 0; width: 100%; }
+.dismiss {
+  align-self: center;
+  border: 0;
+  background: none;
+  color: var(--muted, GrayText);
+  font-size: var(--fs-lg, 15px);
+  line-height: 1;
+  padding: var(--sp-1, 4px) 6px;
+  border-radius: var(--r-sm, 4px);
+  opacity: 0.55;
+}
+.irow:hover .dismiss, .dismiss:focus-visible { opacity: 1; }
+.dismiss:hover { background: var(--hover, #8882); color: var(--fg, inherit); }
+details.sev { margin: var(--sp-1, 4px) 0; }
+details.sev > summary { cursor: pointer; padding: var(--sp-1, 4px) 0; font-size: var(--fs-sm, 12px); font-weight: 600; color: var(--muted, GrayText); }
+details.sev > summary .meta { font-weight: 400; }
+.sev-dot { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: var(--r-full, 999px); vertical-align: 0; }
+details.sev[data-severity='high'] .sev-dot { background: var(--bad-bg, oklch(0.52 0.2 25)); }
+details.sev[data-severity='medium'] .sev-dot { background: var(--warn-bg, oklch(0.5 0.12 70)); }
+details.sev[data-severity='low'] .sev-dot { background: var(--neutral-bg, oklch(0.5 0.02 260)); }
+.issue[data-severity='high'] strong { color: var(--bad, oklch(0.55 0.2 25)); }
+.restore { font-size: var(--fs-sm, 12px); }

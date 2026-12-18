@@ -55,6 +55,9 @@
 - [x] Click to copy any value in a chosen format: HEX, RGB, HSL, OKLCH, Tailwind; px, rem, Tailwind (`F` cycles colour format)
 - [x] Check against your design system: import W3C Design Tokens JSON, Tailwind v3 config or v4 `@theme`/CSS variables (or use extracted tokens); Summary flags off-system colours, spacing, font sizes, radii & fonts with coverage %
 - [x] Contrast: ratio on hover (red tip when failing), nearest passing design-system token + lightness-only fix, flag all failing text
+- [x] Real-site e2e (8 sites) & fixes: lab/oklab/display-p3 colours, gradient & hidden text, font variants
+- [x] Triage: Top 5 issues, Must fix / Should fix / Minor sections, dismiss per site (saved locally)
+- [x] On-page hint bar shrinks after 3.5s & moves to the top when the pointer nears it
 - [ ] User test on Mac Chrome
 - **Done when:** a QA pass against the team's tokens needs no other tool
 

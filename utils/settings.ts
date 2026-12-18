@@ -30,3 +30,18 @@ export function onDesignSystemChange(cb: (ds: DesignSystem | null) => void): voi
     if (area === 'local' && DS_KEY in changes) cb((changes[DS_KEY]!.newValue as DesignSystem | undefined) ?? null);
   });
 }
+
+const DISMISSED_KEY = 'dismissedIssues';
+
+/** Audit items the user dismissed on a site (by host). */
+export async function loadDismissed(host: string): Promise<Set<string>> {
+  const v = await browser.storage.local.get(DISMISSED_KEY);
+  return new Set(((v[DISMISSED_KEY] as Record<string, string[]> | undefined) ?? {})[host] ?? []);
+}
+
+export async function saveDismissed(host: string, keys: Set<string>): Promise<void> {
+  const v = await browser.storage.local.get(DISMISSED_KEY);
+  const all = (v[DISMISSED_KEY] as Record<string, string[]> | undefined) ?? {};
+  if (keys.size) all[host] = [...keys]; else delete all[host];
+  await browser.storage.local.set({ [DISMISSED_KEY]: all });
+}
