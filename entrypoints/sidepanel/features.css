@@ -1,0 +1,53 @@
+/* Copy format, design-system check & contrast fixes.
+   Uses the panel's tokens (--sp-*, --line, --accent…) with fallbacks so it also renders on the pre-token stylesheet. */
+
+/* ---------- Copy as ---------- */
+.formatbar {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2, 8px);
+  padding: var(--sp-2, 8px) var(--sp-3, 12px);
+  border-bottom: 1px solid var(--line, color-mix(in oklch, currentColor 15%, transparent));
+  font-size: var(--fs-sm, 12px);
+}
+.formatbar .label { color: var(--muted, GrayText); white-space: nowrap; }
+.formatbar select, .pastebox textarea {
+  font: inherit;
+  color: inherit;
+  background: var(--bg, transparent);
+  border: 1px solid var(--line-strong, var(--line, #8884));
+  border-radius: var(--r-sm, 4px);
+  padding: 2px var(--sp-1, 4px);
+}
+.formatbar .note { margin-left: auto; min-width: 0; color: var(--ok, oklch(0.6 0.15 150)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mono, ui-monospace, monospace); }
+button.copy[data-copied] { color: var(--ok, oklch(0.6 0.15 150)); }
+.srow .name button.copy { border: 0; padding: 0; background: none; font: inherit; color: inherit; cursor: copy; overflow: hidden; text-overflow: ellipsis; }
+.srow .name button.copy:hover { text-decoration: underline; text-underline-offset: 2px; }
+.props td button.copy { cursor: copy; }
+
+/* ---------- Design system ---------- */
+.dsbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: var(--sp-2, 8px) var(--sp-3, 12px);
+  border-bottom: 1px solid var(--line, color-mix(in oklch, currentColor 15%, transparent));
+}
+.dsbar .status { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dsbar .status[data-state='ok'] { color: inherit; }
+.pastebox { display: grid; gap: 6px; padding: var(--sp-2, 8px) var(--sp-3, 12px); border-bottom: 1px solid var(--line, #8884); }
+.pastebox textarea { width: 100%; box-sizing: border-box; resize: vertical; font: var(--fs-xs, 11px) / 1.5 var(--mono, ui-monospace, monospace); }
+.pastebox button { justify-self: end; }
+.coverage { display: flex; flex-wrap: wrap; gap: 6px; margin: var(--sp-1, 4px) 0 var(--sp-2, 8px); }
+.cov { font: 600 var(--fs-xs, 11px) / 1.5 var(--mono, ui-monospace, monospace); padding: 0 var(--sp-2, 8px); border-radius: var(--r-full, 999px); color: #fff; font-variant-numeric: tabular-nums; }
+.cov[data-level='high'] { background: var(--ok-bg, oklch(0.5 0.13 150)); }
+.cov[data-level='mid'] { background: var(--warn-bg, oklch(0.5 0.12 70)); }
+.cov[data-level='low'] { background: var(--bad-bg, oklch(0.52 0.2 25)); }
+.issue[data-kind='system'] strong { color: var(--warn, oklch(0.55 0.13 75)); }
+.muted { color: var(--muted, GrayText); font-size: var(--fs-sm, 12px); margin: var(--sp-1, 4px) 0 var(--sp-2, 8px); }
+
+/* ---------- Contrast fixes ---------- */
+.flag { margin: var(--sp-3, 12px) 0 0; white-space: normal; text-align: left; }
+
+/* `hidden` must win over display rules on buttons & boxes. */
+[hidden] { display: none !important; }

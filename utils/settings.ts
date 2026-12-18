@@ -1,0 +1,32 @@
+// Persisted user settings in browser.storage.local (on this device only; never synced or sent anywhere).
+import type { DesignSystem } from '@/core/design-system';
+import { DEFAULT_FORMAT, type CopyFormat } from '@/core/formats';
+
+const DS_KEY = 'designSystem';
+const FORMAT_KEY = 'copyFormat';
+
+export async function loadDesignSystem(): Promise<DesignSystem | null> {
+  const v = await browser.storage.local.get(DS_KEY);
+  return (v[DS_KEY] as DesignSystem | undefined) ?? null;
+}
+
+export async function saveDesignSystem(ds: DesignSystem | null): Promise<void> {
+  if (ds) await browser.storage.local.set({ [DS_KEY]: ds });
+  else await browser.storage.local.remove(DS_KEY);
+}
+
+export async function loadCopyFormat(): Promise<CopyFormat> {
+  const v = await browser.storage.local.get(FORMAT_KEY);
+  return { ...DEFAULT_FORMAT, ...(v[FORMAT_KEY] as Partial<CopyFormat> | undefined) };
+}
+
+export async function saveCopyFormat(f: CopyFormat): Promise<void> {
+  await browser.storage.local.set({ [FORMAT_KEY]: f });
+}
+
+/** Calls back with the new design system whenever another view (panel, page) changes it. */
+export function onDesignSystemChange(cb: (ds: DesignSystem | null) => void): void {
+  browser.storage.onChanged.addListener((changes, area) => {
+    if (area === 'local' && DS_KEY in changes) cb((changes[DS_KEY]!.newValue as DesignSystem | undefined) ?? null);
+  });
+}

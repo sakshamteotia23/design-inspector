@@ -22,6 +22,16 @@ function matches(el: Element, cs: CSSStyleDeclaration, q: HighlightQuery): boole
     }
     case 'size':
       return ownText(el) && Math.abs(parseFloat(cs.fontSize) - q.px) < 0.01;
+    case 'radius':
+      return [cs.borderTopLeftRadius, cs.borderTopRightRadius, cs.borderBottomRightRadius, cs.borderBottomLeftRadius]
+        .some((v) => v.endsWith('px') && Math.abs(Math.min(parseFloat(v), 9999) - q.px) < 0.01);
+    case 'family':
+      return ownText(el) && (cs.fontFamily.split(',')[0] ?? '').trim().replace(/^["']|["']$/g, '').toLowerCase() === q.family;
+    case 'contrast-fails': {
+      if (!ownText(el)) return false;
+      const c = describeColor(readColor(el));
+      return !c.aa && !c.approximate;
+    }
     case 'contrast': {
       if (!ownText(el)) return false;
       const c = describeColor(readColor(el));

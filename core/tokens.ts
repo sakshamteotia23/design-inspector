@@ -18,7 +18,7 @@ export interface RawStyles {
   shadows: Counts;      // box-shadow values
   breakpoints: Counts;  // px numbers as strings
   cssVars: [string, string][]; // custom property -> resolved value on :root
-  contrastFails?: Counts;       // "fgHex|bgHex|ratio" of text failing WCAG AA
+  contrastFails?: Counts;       // "fgHex|bgHex|ratio|large(1/0)" of text failing WCAG AA
 }
 
 export type ColorRole = 'text' | 'background' | 'border';

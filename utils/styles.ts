@@ -53,7 +53,7 @@ export function collectStyles(): RawStyles {
       bump(families, cs.fontFamily);
       bump(text, [cs.fontSize, cs.fontWeight, cs.lineHeight, cs.letterSpacing, cs.fontFamily].join('|'));
       const c = describeColor(readColor(el));
-      if (!c.aa && !c.approximate) bump(contrastFails, `${c.fgHex}|${c.bgHex}|${c.ratio}`);
+      if (!c.aa && !c.approximate) bump(contrastFails, `${c.fgHex}|${c.bgHex}|${c.ratio}|${c.large ? 1 : 0}`);
     }
     bump(colors.background, cs.backgroundColor);
     for (const side of ['Top', 'Right', 'Bottom', 'Left'] as const) {
