@@ -84,6 +84,29 @@ export type Msg =
   // Breakpoint preview: open with widths (null closes); content -> panel with the report & when closed.
   | { type: 'content:breakpoints'; widths: number[] | null }
   | { type: 'breakpoints:report'; report: BpReport | null; error?: string }
-  | { type: 'breakpoints:closed' };
+  | { type: 'breakpoints:closed' }
+  // Screenshots: the panel captures the visible tab; the content script scrolls, hides overlays & sets mattes.
+  | { type: 'content:shot'; op: 'begin'; kind: ShotKind }
+  | { type: 'content:shot'; op: 'scroll'; y: number; index: number; kind: ShotKind }
+  | { type: 'content:shot'; op: 'matte'; color: 'white' | 'black' | null }
+  | { type: 'content:shot'; op: 'end' }
+  // Moodboard: details of the pinned element (BoardInfo | null); P / Shift+P on the page ask the panel to act.
+  | { type: 'content:board-info' }
+  | { type: 'page:board-add' }
+  | { type: 'page:shot' };
+
+export type ShotKind = 'element' | 'page' | 'viewport';
+/** What the moodboard keeps about a pinned element, besides its picture. */
+export interface BoardInfo {
+  url: string;
+  title: string;
+  label: string;
+  selector: string;
+  width: number;
+  height: number;
+  colors: string[];
+  font: string;
+  css: string;
+}
 
 export type StylesResult = { ok: true; raw: RawStyles } | { ok: false; error: string };

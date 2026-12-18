@@ -13,6 +13,8 @@ import { readSpec } from '@/utils/spec';
 import { collectAssets, fetchFromPage } from '@/utils/assets';
 import { collectFonts } from '@/utils/font-sources';
 import { createBreakpointPreview, DEFAULT_WIDTHS } from '@/utils/breakpoints';
+import { createShooter } from '@/utils/shot';
+import { boardInfo } from '@/utils/board';
 
 declare global {
   interface Window { __designInspector?: boolean }
@@ -37,6 +39,7 @@ export default defineContentScript({
       busy: () => overlay.mode !== null || palette.isOpen,
     });
     const editor = createEditor();
+    const shooter = createShooter();
     let lastPicked: Element | null = null; // the spec sheet's subject when nothing is pinned
     // A click usually lands on a span or icon inside a button or link: spec the control itself, not its label.
     const component = (el: Element | null) => el?.closest('a, button, [role="button"], [role="link"], [role="tab"], [role="menuitem"], summary, label') ?? el;
@@ -62,6 +65,8 @@ export default defineContentScript({
           if (el) send({ type: 'spec:ready', spec: readSpec(el) });
           return true;
         }
+        // P: add the pinned element to the moodboard; Shift+P: screenshot it. The panel captures (it owns the tab capture).
+        if (!e.metaKey && !e.ctrlKey && !e.altKey && k === 'p') { block(e); send({ type: e.shiftKey ? 'page:shot' : 'page:board-add' }); return true; }
         if (!e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && k === 'b') { block(e); overlay.stop(); preview.open(DEFAULT_WIDTHS); return true; }
         return false;
       },
@@ -101,6 +106,22 @@ export default defineContentScript({
       } else if (msg.type === 'content:breakpoints') {
         if (msg.widths) { overlay.stop(); preview.open(msg.widths); } else preview.close();
         sendResponse({ ok: true });
+      } else if (msg.type === 'content:shot') {
+        if (msg.op === 'begin') {
+          sendResponse(shooter.begin(specTarget(), msg.kind));
+        } else if (msg.op === 'scroll') {
+          void shooter.scroll(msg.y, msg.index, msg.kind).then(sendResponse);
+          return true;
+        } else if (msg.op === 'matte') {
+          void shooter.setMatte(msg.color).then(() => sendResponse({ ok: true }));
+          return true;
+        } else {
+          shooter.end();
+          sendResponse({ ok: true });
+        }
+      } else if (msg.type === 'content:board-info') {
+        const el = specTarget();
+        sendResponse(el ? boardInfo(el) : null);
       } else if (msg.type === 'content:inspect') {
         if (msg.mode) overlay.start(msg.mode);
         else overlay.stop();

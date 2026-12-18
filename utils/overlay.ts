@@ -337,7 +337,7 @@ export function createOverlay(cb: OverlayCallbacks) {
     if (mode !== next) pinned = null;
     mode = next;
     // Full help first, then a compact label so it covers less of the page.
-    hint.textContent = `${HINTS[next]} · hold Alt for distances · I M T C L V switch · X spec · G grid · ${MOD}K commands · Esc exits`;
+    hint.textContent = `${HINTS[next]} · hold Alt for distances · I M T C L V switch · X spec · P collect · G grid · ${MOD}K commands · Esc exits`;
     clearTimeout(hintTimer);
     hintTimer = window.setTimeout(() => { if (mode) hint.textContent = `${HINTS[mode].split(' · ')[0]} · Esc exits`; }, 3500);
     redraw();

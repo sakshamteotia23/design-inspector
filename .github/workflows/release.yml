@@ -21,6 +21,8 @@ jobs:
       - run: npm ci
       - run: npx tsc --noEmit
       - run: npm run zip && npm run zip:firefox
+      - name: Package the Figma plugin
+        run: cd figma-plugin && zip -q "../.output/design-inspector-figma-plugin.zip" manifest.json code.js ui.html README.md
       - name: Sign Firefox build (unlisted)
         if: env.AMO_JWT_ISSUER != '' && env.AMO_JWT_SECRET != ''
         run: |
@@ -33,4 +35,4 @@ jobs:
         run: |
           shopt -s nullglob
           gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --generate-notes \
-            .output/*-chrome.zip .output/*-firefox.zip .output/signed/*.xpi
+            .output/*-chrome.zip .output/*-firefox.zip .output/design-inspector-figma-plugin.zip .output/signed/*.xpi

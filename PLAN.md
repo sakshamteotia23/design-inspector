@@ -77,8 +77,15 @@
 - [ ] User test on Mac Chrome
 - **Done when:** a component's spec, a CSS tweak, a responsive check or the page's assets each take one keystroke
 
+## Phase 9: Capture & Figma (M)
+- [x] Screenshots (`Shift+P` / Handoff tab): pinned element, full page (stitched; fixed bars appear once) or visible area; 1x up to the screen's pixel density; transparent background for elements (white/black difference matting); copy or download PNG
+- [x] Moodboard (`P`): collect elements from any page with picture, colours, font, CSS & a note (stored locally); export as .zip with images, board.md, board.html & board.json
+- [x] Push to Figma: Tokens export "Figma variables (plugin)" + `figma-plugin/` (Import plugin from manifest; no network, no keys) creating a collection with colour, spacing, radius, font, type & breakpoint variables; re-import updates
+- [ ] User test on Mac Chrome & in Figma
+- **Done when:** a component goes from the page to a board, a PNG or Figma variables in one keystroke
+
 ## Later
-- v2: Figma variables plugin (reuses `core/`), full-stack detection, optional multi-page CLI
+- v2: full-stack detection, optional multi-page CLI
 - v3: store releases, licence choice (MIT vs GPL), Safari if demanded
 
 ## Test sites (verify expected stack by hand before tuning)

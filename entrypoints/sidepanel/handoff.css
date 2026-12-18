@@ -95,3 +95,29 @@ nav { padding-inline: var(--sp-2); }
 .tab { padding-inline: 6px; }
 @media (max-width: 440px) { .tab kbd { display: none; } }
 details.hand > summary { font-size: var(--fs-md); }
+
+/* ---------- Screenshot & moodboard ---------- */
+.shot-opts { padding-top: 0; justify-content: flex-start; flex-wrap: wrap; }
+.shot-opts select { font: var(--fs-sm) var(--font); color: inherit; background: var(--bg); border: 1px solid var(--line-strong); border-radius: var(--r-sm); padding: 2px var(--sp-1); }
+.check { display: inline-flex; align-items: center; gap: var(--sp-1); font-size: var(--fs-sm); color: var(--muted); }
+img.shot {
+  display: block;
+  max-width: 100%;
+  max-height: 360px;
+  margin: 0 auto;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: repeating-conic-gradient(var(--surface) 0 25%, var(--bg) 0 50%) 50% / 12px 12px;
+}
+#hand-shot .toolbar > button:not(:first-of-type), #hand-board .toolbar > button:not(:first-of-type) { background: var(--bg); color: var(--fg); border-color: var(--line-strong); }
+.board { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--sp-2); }
+.board figure { position: relative; margin: 0; border: 1px solid var(--line); border-radius: var(--r-md); overflow: hidden; background: var(--bg); }
+.board img { display: block; width: 100%; max-height: 160px; object-fit: contain; background: repeating-conic-gradient(var(--surface) 0 25%, var(--bg) 0 50%) 50% / 12px 12px; }
+.board figcaption { display: grid; gap: 2px; padding: 6px var(--sp-2) var(--sp-2); font-size: var(--fs-xs); }
+.board figcaption strong { font-size: var(--fs-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.board figcaption a { color: var(--link); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.board .sw { display: flex; gap: 3px; }
+.board .sw i { width: 14px; height: 14px; border-radius: 3px; box-shadow: inset 0 0 0 1px oklch(0 0 0 / 0.12); }
+.board input { font: var(--fs-xs) var(--font); color: var(--fg); background: var(--surface); border: 1px solid transparent; border-radius: var(--r-sm); padding: 2px var(--sp-1); }
+.board input:focus { border-color: var(--accent); outline: none; box-shadow: none; }
+.board .dismiss { position: absolute; top: 4px; right: 4px; padding: 0 6px; line-height: 18px; background: var(--bg); border: 1px solid var(--line); }
