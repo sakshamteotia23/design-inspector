@@ -37,7 +37,7 @@ entrypoints/   WXT entrypoints
 - Detection rules live in `core/stack-rules.json`; edit rules there, not in code.
 
 ## Shortcuts
-`Alt+Shift+D` toggle · `I` inspect · `M` measure · `T` type · `C` colour · `L` layout · `S` summary · `A` audit · `Shift+C` copy code · `Esc` exit · `E` extract tokens · `D` stack detection · `R` rescan stack · `F` cycle copy colour format
+`Alt+Shift+D` toggle · `I` inspect · `M` measure · `T` type · `C` colour · `L` layout · `S` summary · `A` audit · `Shift+C` copy code · `Esc` exit · `E` extract tokens · `D` stack detection · `R` rescan stack · `F` cycle copy colour format · `G` cycle grid overlay · hold `Alt` redline distances · `⌘K`/`Ctrl+K` command palette
 
 ## Commands
 - `npm run dev` (Chrome) · `npm run dev:firefox`

@@ -1,6 +1,6 @@
 # Plan
 
-**Status:** Phases 0–4 done. Phase 6 (copy formats, design-system check, contrast fixes) built, awaiting test. Phase 5 tooling built (v0.1.0, install guide, release workflow, feedback forms); team trial & 2-week feedback pending.
+**Status:** Phases 0–4 & 6 done. Phase 7 (Alt redlines, command palette, grid overlay) built, awaiting test on Mac Chrome. Phase 5 tooling built (v0.1.0, install guide, release workflow, feedback forms); team trial & 2-week feedback pending.
 
 ## Done
 - [x] Product brief & locked decisions (see CLAUDE.md)
@@ -60,6 +60,13 @@
 - [x] On-page hint bar shrinks after 3.5s & moves to the top when the pointer nears it
 - [ ] User test on Mac Chrome
 - **Done when:** a QA pass against the team's tokens needs no other tool
+
+## Phase 7: Speed tools (M)
+- [x] Ruler & distance: hold `Alt` in any inspector mode for Figma-style redlines from the pinned (or first hovered) element to the next; over the same element, gaps to its parent; sizes shown; `Alt`+click sends the measurement to the panel
+- [x] Command palette: `⌘K` / `Ctrl+K` in the panel (every action, fuzzy search) & on the page while inspecting (same commands, run by the panel)
+- [x] Grid & baseline overlay: `G` cycles 12 columns (fitted to the page's centred max-width container, columns & gutter editable) → 8 px grid → 4 px grid → 8 px baseline → 4 px baseline → off; `Esc` hides
+- [ ] User test on Mac Chrome
+- **Done when:** a redline, a grid check or any action takes one keystroke from the page
 
 ## Later
 - v2: Figma variables plugin (reuses `core/`), full-stack detection, optional multi-page CLI

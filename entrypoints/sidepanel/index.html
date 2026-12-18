@@ -10,6 +10,7 @@
     <header>
       <h1>Design Inspector <span id="version" class="version"></span></h1>
       <span class="head-right">
+        <button id="palette-open" type="button" class="cmdk" title="Commands" aria-label="Commands"><kbd id="palette-key">Ctrl K</kbd></button>
         <a id="feedback" href="#" target="_blank" rel="noopener">Feedback</a>
         <kbd id="shortcut"></kbd>
       </span>
@@ -36,6 +37,15 @@
         <select id="fmt-length" aria-label="Length unit" title="Length unit"></select>
         <kbd title="F cycles the colour format">F</kbd>
         <span id="fmt-note" class="note" role="status" aria-live="polite"></span>
+      </div>
+      <div class="gridbar" role="group" aria-label="Layout grid">
+        <span class="label">Grid</span>
+        <select id="grid-kind" aria-label="Grid overlay (G cycles)" title="Grid overlay · G cycles">
+          <option value="">Off</option>
+        </select>
+        <label class="num" id="grid-cols-wrap" hidden>Columns <input id="grid-cols" type="number" min="1" max="24" step="1" value="12" /></label>
+        <label class="num" id="grid-gutter-wrap" hidden>Gutter <input id="grid-gutter" type="number" min="0" max="200" step="1" value="24" /></label>
+        <kbd title="G cycles the grid">G</kbd>
       </div>
       <p id="insp-status" class="status pad" role="status"></p>
       <main id="insp-results" aria-live="polite"></main>
@@ -81,6 +91,10 @@
       </div>
       <main id="results" aria-live="polite"></main>
     </section>
+    <dialog id="palette" aria-label="Commands">
+      <input type="text" role="combobox" aria-expanded="true" aria-controls="palette-list" aria-autocomplete="list" placeholder="Type a command…" spellcheck="false" />
+      <ul id="palette-list" role="listbox"></ul>
+    </dialog>
     <script type="module" src="./main.ts"></script>
   </body>
 </html>

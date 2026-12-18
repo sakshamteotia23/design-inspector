@@ -1,6 +1,8 @@
 // Inspector overlay in its own closed shadow root: page CSS can't leak in or out, and the page layout
 // is untouched (one fixed, pointer-events:none host appended to <html>).
 // Modes: box (I), measure (M), type (T), colour (C), layout (L). Shift+C copies CSS. Esc exits.
+// Holding Alt in any mode shows redline distances (like Figma) from the pinned element, or the one under the
+// pointer when Alt went down, to whatever is hovered next; over the same element, to its parent's edges.
 import { describeBox, measure, type Rect, type Sides } from '@/core/box';
 import { describeColor } from '@/core/contrast';
 import { describeType } from '@/core/typography';
@@ -29,6 +31,8 @@ div { position: fixed; pointer-events: none; box-sizing: border-box; display: no
 .line { background: oklch(0.62 0.25 15); }
 .container { outline: 2px solid oklch(0.6 0.22 300); background: oklch(0.6 0.22 300 / 0.06); }
 .child { outline: 1px dashed oklch(0.6 0.22 300); background: oklch(0.6 0.22 300 / 0.1); }
+.size { background: oklch(0.45 0.02 260); }
+.ref { outline: 1px solid oklch(0.62 0.25 15); background: oklch(0.62 0.25 15 / 0.06); }
 .label { padding: 1px 4px; border-radius: 4px; font: 600 11px/1.3 ui-monospace, SFMono-Regular, Menlo, monospace;
   font-variant-numeric: tabular-nums; color: #fff; background: oklch(0.62 0.25 15); white-space: nowrap; }
 .tip { max-width: 420px; padding: 6px 10px; border-radius: 6px; font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -47,6 +51,7 @@ const HINTS: Record<InspectMode, string> = {
   color: 'Colour & contrast · click to pin',
   layout: 'Flex & grid layout · click to pin',
 };
+const MOD = /Mac/i.test(navigator.userAgent) ? '⌘' : 'Ctrl+';
 const KEYS: Record<string, InspectMode> = { i: 'box', m: 'measure', t: 'type', c: 'color', l: 'layout' };
 
 export function codeFor(el: Element): Code {
@@ -57,6 +62,10 @@ export function codeFor(el: Element): Code {
 export interface OverlayCallbacks {
   onPick(pick: Pick): void;
   onMode(mode: InspectMode | null): void;
+  /** Extra page keys (grid, palette). Return true when handled, or when the inspector must ignore the key. */
+  onKey?(e: KeyboardEvent): boolean;
+  /** True for events from other extension UI (the palette) that the inspector must let through. */
+  owns?(e: Event): boolean;
 }
 
 export function createOverlay(cb: OverlayCallbacks) {
@@ -85,6 +94,8 @@ export function createOverlay(cb: OverlayCallbacks) {
   let pinned: Element | null = null;
   let frame = 0;
   let hintTimer = 0;
+  let alt = false; // Alt held: redline distances
+  let altRef: Element | null = null;
   /** Puts the hint bar at the bottom-right, or the top-right while the pointer is near the bottom spot (and back). */
   function dodgeHint(x: number, y: number) {
     const { width, height } = hint.getBoundingClientRect();
@@ -117,7 +128,6 @@ export function createOverlay(cb: OverlayCallbacks) {
   }
 
   function drawMeasure(a: Element, b: Element) {
-    lines.replaceChildren();
     for (const s of measure(rectOf(a), rectOf(b))) {
       const line = div('line');
       const horizontal = s.y1 === s.y2;
@@ -130,6 +140,33 @@ export function createOverlay(cb: OverlayCallbacks) {
       lines.append(line, label);
     }
     show(outline, rectOf(b));
+  }
+
+  /** Width × height badge, like Figma's selection size: the reference's above it, the target's below (no overlap). */
+  function sizeLabel(el: Element, prefer: 'above' | 'below') {
+    const r = el.getBoundingClientRect();
+    const label = div('label size');
+    label.textContent = `${Math.round(r.width * 100) / 100} × ${Math.round(r.height * 100) / 100}`;
+    const below = prefer === 'below' ? r.bottom + 22 < innerHeight : r.top - 22 < 0;
+    Object.assign(label.style, { display: 'block', left: `${Math.max(4, r.left + r.width / 2 - 30)}px`, top: `${below ? r.bottom + 4 : Math.max(4, r.top - 20)}px` });
+    lines.append(label);
+  }
+
+  /** Alt held: distances from the reference to the hovered element (or, over the reference itself, to its parent). */
+  function drawRedline(ref: Element, over: Element | null) {
+    const target = over && over !== ref ? over : null; // inside, outside or around the reference: measure() handles all 3
+    const other = target ?? ref.parentElement;
+    const refBox = div('ref');
+    show(refBox, rectOf(ref));
+    lines.append(refBox);
+    if (other && other !== document.documentElement) drawMeasure(ref, other);
+    sizeLabel(ref, 'above');
+    if (target) sizeLabel(target, 'below');
+    tip.textContent = target ? `Alt · ${describeBox(readBox(ref)).label} → ${describeBox(readBox(target)).label}` : `Alt · ${describeBox(readBox(ref)).label} → parent · hover another element`;
+    tip.style.display = 'block';
+    tip.classList.remove('fail');
+    tip.style.left = '12px';
+    tip.style.top = '12px';
   }
 
   function drawLayout(el: Element) {
@@ -170,6 +207,7 @@ export function createOverlay(cb: OverlayCallbacks) {
     outline.className = 'outline';
     lines.replaceChildren();
     if (!mode) return;
+    if (alt && altRef?.isConnected) { drawRedline(altRef, hovered); return; }
     if (mode === 'measure') {
       if (pinned?.isConnected) show(pinBox, rectOf(pinned));
       if (pinned?.isConnected && hovered?.isConnected && hovered !== pinned) drawMeasure(pinned, hovered);
@@ -190,17 +228,28 @@ export function createOverlay(cb: OverlayCallbacks) {
   };
 
   const onMove = (e: MouseEvent) => {
+    if (cb.owns?.(e)) return;
     dodgeHint(e.clientX, e.clientY);
+    if (e.altKey !== alt) setAlt(e.altKey); // Alt pressed or released while the page had no key focus
     cancelAnimationFrame(frame);
     frame = requestAnimationFrame(() => {
       const el = targetAt(e.clientX, e.clientY);
       if (!el || el === hovered) return;
       hovered = el;
+      if (alt && !altRef) altRef = el; // Alt went down over nothing: the first element hovered is the reference
       redraw();
     });
   };
 
   const block = (e: Event) => { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); };
+  const swallowEvent = (e: Event) => { if (!cb.owns?.(e)) block(e); };
+
+  /** Alt down: the pinned element (else the hovered one) becomes the reference. Alt up: back to the mode. */
+  function setAlt(down: boolean) {
+    alt = down;
+    altRef = down ? (pinned?.isConnected ? pinned : hovered) : null;
+    redraw();
+  }
 
   function pick(el: Element): Pick {
     switch (mode) {
@@ -212,9 +261,17 @@ export function createOverlay(cb: OverlayCallbacks) {
   }
 
   const onClick = (e: MouseEvent) => {
+    if (cb.owns?.(e)) return;
     block(e);
     const el = targetAt(e.clientX, e.clientY);
     if (!el || !mode) return;
+    if (alt && altRef?.isConnected && el !== altRef) {
+      // Alt+click: send the redline to the panel; the reference stays.
+      const a = describeBox(readBox(altRef));
+      const b = describeBox(readBox(el));
+      cb.onPick({ kind: 'measure', info: { a: a.label, b: b.label, segments: measure(a.rect, b.rect) } });
+      return;
+    }
     if (mode === 'measure') {
       if (pinned && pinned !== el) {
         const a = describeBox(readBox(pinned));
@@ -232,6 +289,8 @@ export function createOverlay(cb: OverlayCallbacks) {
   };
 
   const onKey = (e: KeyboardEvent) => {
+    if (cb.onKey?.(e)) return;
+    if (e.key === 'Alt') { block(e); if (!e.repeat && !alt) setAlt(true); return; } // block: Firefox shows its menu bar on Alt
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.key === 'Escape') { block(e); stop(); return; }
     if (e.shiftKey && e.key.toLowerCase() === 'c') { block(e); void copyCss(); return; }
@@ -254,6 +313,8 @@ export function createOverlay(cb: OverlayCallbacks) {
     setTimeout(() => (hint.textContent = before), 1200);
   }
 
+  const onKeyUp = (e: KeyboardEvent) => { if (e.key === 'Alt' && alt) { block(e); setAlt(false); } };
+  const onBlur = () => { if (alt) setAlt(false); }; // Alt+Tab away: no stuck redline
   const onScroll = () => redraw();
   const swallow = ['mousedown', 'mouseup', 'pointerdown', 'pointerup', 'auxclick', 'dblclick', 'contextmenu'] as const;
 
@@ -263,14 +324,16 @@ export function createOverlay(cb: OverlayCallbacks) {
       addEventListener('mousemove', onMove, true);
       addEventListener('click', onClick, true);
       addEventListener('keydown', onKey, true);
+      addEventListener('keyup', onKeyUp, true);
+      addEventListener('blur', onBlur);
       addEventListener('scroll', onScroll, true);
       addEventListener('resize', onScroll);
-      for (const t of swallow) addEventListener(t, block, true);
+      for (const t of swallow) addEventListener(t, swallowEvent, true);
     }
     if (mode !== next) pinned = null;
     mode = next;
     // Full help first, then a compact label so it covers less of the page.
-    hint.textContent = `${HINTS[next]} · I M T C L switch · Shift+C copy CSS · Esc exits`;
+    hint.textContent = `${HINTS[next]} · hold Alt for distances · I M T C L switch · G grid · ${MOD}K commands · Esc exits`;
     clearTimeout(hintTimer);
     hintTimer = window.setTimeout(() => { if (mode) hint.textContent = `${HINTS[mode].split(' · ')[0]} · Esc exits`; }, 3500);
     redraw();
@@ -286,13 +349,16 @@ export function createOverlay(cb: OverlayCallbacks) {
     removeEventListener('mousemove', onMove, true);
     removeEventListener('click', onClick, true);
     removeEventListener('keydown', onKey, true);
+    removeEventListener('keyup', onKeyUp, true);
+    removeEventListener('blur', onBlur);
     removeEventListener('scroll', onScroll, true);
     removeEventListener('resize', onScroll);
-    for (const t of swallow) removeEventListener(t, block, true);
+    for (const t of swallow) removeEventListener(t, swallowEvent, true);
     host.remove();
-    hovered = pinned = null;
+    hovered = pinned = altRef = null;
+    alt = false;
     cb.onMode(null);
   }
 
-  return { start, stop, get mode() { return mode; } };
+  return { start, stop, copyCss, get mode() { return mode; } };
 }

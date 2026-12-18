@@ -14,7 +14,11 @@ import { checkSystem, describeSystem, fromTokenSet, parseDesignSystem, pct, type
 import type { HighlightQuery } from '@/core/audit';
 import { loadCopyFormat, loadDesignSystem, loadDismissed, onDesignSystemChange, saveCopyFormat, saveDesignSystem, saveDismissed } from '@/utils/settings';
 import { bySeverity, rank, SEVERITY_LABEL, type Ranked } from '@/core/triage';
+import { cleanGrid, DEFAULT_GRID, GRID_KINDS, nextGrid, type GridKind, type GridSpec } from '@/core/grid';
+import { loadGridPrefs, saveGridPrefs } from '@/utils/settings';
+import { createPanelPalette, type PanelCommand } from './palette';
 import './features.css';
+import './tools.css';
 
 const rules = stackRules.rules as Rule[];
 const categories: Record<string, string> = stackRules.categories;
@@ -130,7 +134,7 @@ function setMode(next: InspectMode | null, note?: string) {
   mode = next;
   for (const b of modeButtons) b.setAttribute('aria-pressed', String(b.dataset.mode === next));
   inspStatus.dataset.state = note ? 'error' : next ? 'on' : '';
-  inspStatus.textContent = note ?? (next ? `${MODE_HINT[next]} · Esc exits` : 'Pick a tool: I box · M measure · T type · C colour · L layout');
+  inspStatus.textContent = note ?? (next ? `${MODE_HINT[next]} · hold Alt for distances · Esc exits` : 'Pick a tool: I box · M measure · T type · C colour · L layout');
 }
 
 async function startMode(next: InspectMode | null) {
@@ -671,8 +675,105 @@ function renderSummary(raw: import('@/core/tokens').RawStyles) {
 
 $<HTMLButtonElement>('#summarise').addEventListener('click', () => void summariseAndAudit());
 
+// ---------- Grid overlay (G cycles: columns, 8 px, 4 px, 8 px & 4 px baseline, off) ----------
+const gridKind = $<HTMLSelectElement>('#grid-kind');
+const gridCols = $<HTMLInputElement>('#grid-cols');
+const gridGutter = $<HTMLInputElement>('#grid-gutter');
+for (const [id, label] of Object.entries(GRID_KINDS)) gridKind.append(el('option', { value: id, textContent: label }));
+let grid: GridSpec | null = null;
+let gridPrefs = { columns: DEFAULT_GRID.columns, gutter: DEFAULT_GRID.gutter };
+
+/** Shows a grid state in the controls without touching the page (used for changes made on the page). */
+function showGrid(next: GridSpec | null) {
+  grid = next;
+  if (next) gridPrefs = { columns: next.columns, gutter: next.gutter };
+  gridKind.value = next?.kind ?? '';
+  gridCols.value = String(gridPrefs.columns);
+  gridGutter.value = String(gridPrefs.gutter);
+  $('#grid-cols-wrap').hidden = $('#grid-gutter-wrap').hidden = next?.kind !== 'columns';
+}
+
+async function setGrid(next: GridSpec | null) {
+  if (windowId === undefined) return;
+  if (next) next = cleanGrid(next);
+  const res = await browser.runtime.sendMessage({ type: 'grid:set', windowId, grid: next } satisfies Msg).catch(() => null);
+  if (next && !res?.ok) {
+    showGrid(null);
+    inspStatus.dataset.state = 'error';
+    inspStatus.textContent = `Can't show a grid on this tab. Open a web page, then ${hint}.`;
+    return;
+  }
+  showGrid(next);
+  void saveGridPrefs(gridPrefs);
+}
+const gridWith = (kind: GridKind): GridSpec => ({ kind, ...gridPrefs });
+const cycleGrid = () => setGrid(nextGrid(grid, gridPrefs));
+
+gridKind.addEventListener('change', () => void setGrid(gridKind.value ? gridWith(gridKind.value as GridKind) : null));
+for (const input of [gridCols, gridGutter]) {
+  input.addEventListener('change', () => {
+    gridPrefs = cleanGrid({ kind: 'columns', columns: +gridCols.value, gutter: +gridGutter.value });
+    if (grid) void setGrid(gridWith(grid.kind));
+    else { showGrid(null); void saveGridPrefs(gridPrefs); }
+  });
+}
+
+// ---------- Command palette (⌘K / Ctrl+K): every action, searchable ----------
+const MOD = isMac ? '⌘' : 'Ctrl ';
+const MODE_LABEL: Record<InspectMode, string> = { box: 'Box model', measure: 'Measure distance', type: 'Type', color: 'Colour & contrast', layout: 'Flex & grid layout' };
+const MODE_KEY: Record<InspectMode, string> = { box: 'I', measure: 'M', type: 'T', color: 'C', layout: 'L' };
+const TAB_LABEL: Record<Tab, string> = { inspect: 'Inspect', tokens: 'Tokens', summary: 'Summary', stack: 'Stack' };
+
+function commands(): PanelCommand[] {
+  const out: PanelCommand[] = [];
+  for (const m of Object.keys(MODE_LABEL) as InspectMode[]) {
+    out.push({ id: `mode:${m}`, group: 'Inspect', label: MODE_LABEL[m], keys: MODE_KEY[m], run: () => { showTab('inspect'); return mode === m ? undefined : startMode(m); } });
+  }
+  out.push({ id: 'mode:off', group: 'Inspect', label: 'Stop inspecting', keys: 'Esc', when: () => mode !== null, run: () => startMode(null) });
+  for (const k of Object.keys(GRID_KINDS) as GridKind[]) {
+    out.push({ id: `grid:${k}`, group: 'Grid', label: k === 'columns' ? `${gridPrefs.columns} columns · ${gridPrefs.gutter} px gutter` : GRID_KINDS[k], run: () => setGrid(gridWith(k)) });
+  }
+  out.push({ id: 'grid:cycle', group: 'Grid', label: 'Next grid', keys: 'G', run: cycleGrid });
+  out.push({ id: 'grid:off', group: 'Grid', label: 'Hide grid', when: () => grid !== null, run: () => setGrid(null) });
+  out.push(
+    { id: 'tokens:extract', group: 'Tokens', label: 'Extract design tokens', keys: 'E', run: () => { showTab('tokens'); return extract(); } },
+    ...(Object.entries(FORMATS) as [ExportFormat, (typeof FORMATS)[ExportFormat]][]).map(([id, f]): PanelCommand => ({
+      id: `tokens:copy:${id}`, group: 'Tokens', label: `Copy tokens as ${f.label}`, panelOnly: true, when: () => tokens !== null,
+      run: async () => { await navigator.clipboard.writeText(exportTokens(tokens!, id)); setTokStatus(`Copied tokens as ${f.label}`, 'ok'); },
+    })),
+    { id: 'tokens:download', group: 'Tokens', label: 'Download tokens', when: () => tokens !== null, run: () => $<HTMLButtonElement>('#tok-download').click() },
+    { id: 'tokens:system', group: 'Tokens', label: 'Use extracted tokens as design system', when: () => tokens !== null, run: () => $<HTMLButtonElement>('#tok-system').click() },
+    { id: 'summary:run', group: 'Summary', label: 'Summarise page', keys: 'S', run: () => { showTab('summary'); return summariseAndAudit(); } },
+    { id: 'summary:audit', group: 'Summary', label: 'Audit page', keys: 'A', run: () => { showTab('summary'); return summariseAndAudit(true); } },
+    { id: 'summary:contrast', group: 'Summary', label: 'Flag all failing text', run: () => highlightQuery({ kind: 'contrast-fails' }) },
+    { id: 'summary:clear', group: 'Summary', label: 'Clear highlights', run: () => highlightQuery(null) },
+    { id: 'ds:import', group: 'Design system', label: 'Import tokens file…', panelOnly: true, run: () => { showTab('summary'); dsFile.click(); } },
+    { id: 'ds:paste', group: 'Design system', label: 'Paste tokens', panelOnly: true, run: () => { showTab('summary'); dsPasteBox.hidden = false; dsText.focus(); } },
+    { id: 'ds:remove', group: 'Design system', label: 'Remove design system', when: () => system !== null, run: () => setSystem(null) },
+    { id: 'stack:show', group: 'Stack', label: 'Detect stack', keys: 'D', run: () => showTab('stack') },
+    { id: 'stack:rescan', group: 'Stack', label: 'Rescan stack', keys: 'R', run: () => { showTab('stack'); scanned = true; return scan(); } },
+    { id: 'copy:css', group: 'Copy', label: 'Copy CSS of last pick', keys: '⇧C', panelOnly: true, when: () => lastCode !== null, run: () => navigator.clipboard.writeText(lastCode!.css).then(() => flash('Copied CSS')) },
+    { id: 'copy:tailwind', group: 'Copy', label: 'Copy Tailwind of last pick', panelOnly: true, when: () => lastCode !== null, run: () => navigator.clipboard.writeText(lastCode!.tailwind).then(() => flash('Copied Tailwind')) },
+    { id: 'copy:svg', group: 'Copy', label: 'Copy SVG of last pick', panelOnly: true, when: () => !!lastCode?.svg, run: () => navigator.clipboard.writeText(lastCode!.svg!).then(() => flash('Copied SVG')) },
+    { id: 'format:cycle', group: 'Copy', label: 'Next colour format', keys: 'F', run: cycleColorFormat },
+    ...(Object.entries(COLOR_FORMATS) as [ColorFormat, string][]).map(([id, label]): PanelCommand => ({
+      id: `format:color:${id}`, group: 'Copy', label: `Copy colours as ${label}`, when: () => fmt.color !== id, run: () => { setFormat({ ...fmt, color: id }); flash(`Colours copy as ${label}`); },
+    })),
+    ...(Object.entries(LENGTH_FORMATS) as [LengthFormat, string][]).map(([id, label]): PanelCommand => ({
+      id: `format:length:${id}`, group: 'Copy', label: `Copy lengths as ${label}`, when: () => fmt.length !== id, run: () => { setFormat({ ...fmt, length: id }); flash(`Lengths copy as ${label}`); },
+    })),
+    ...(EyeDropper ? [{ id: 'eyedropper', group: 'Inspect', label: 'Eyedropper: pick any pixel', panelOnly: true, run: () => { showTab('inspect'); dropperBtn.click(); } } satisfies PanelCommand] : []),
+    ...(Object.keys(TAB_LABEL) as Tab[]).map((t): PanelCommand => ({ id: `tab:${t}`, group: 'Go to', label: `${TAB_LABEL[t]} tab`, run: () => showTab(t) })),
+    { id: 'panel:feedback', group: 'Help', label: 'Send feedback', panelOnly: true, run: () => $<HTMLAnchorElement>('#feedback').click() },
+  );
+  return out;
+}
+const palette = createPanelPalette(commands);
+$<HTMLButtonElement>('#palette-open').addEventListener('click', () => palette.open());
+
 // ---------- Init ----------
 const PANEL_KEYS: Record<string, InspectMode> = { i: 'box', m: 'measure', t: 'type', c: 'color', l: 'layout' };
+const isPaletteKey = (e: KeyboardEvent) => (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k';
 
 // Feedback goes to the repo's issue tracker. Only version & browser are prefilled: never the page URL.
 const REPO = 'https://github.com/sakshamteotia23/design-inspector';
@@ -688,6 +789,9 @@ async function init() {
   $<HTMLAnchorElement>('#feedback').href = feedbackUrl(version);
 
   setFormat(await loadCopyFormat().catch(() => fmt));
+  gridPrefs = cleanGrid({ kind: 'columns', ...gridPrefs, ...(await loadGridPrefs().catch(() => null)) });
+  showGrid(null);
+  $('#palette-key').textContent = `${MOD}K`;
   system = await loadDesignSystem().catch(() => null);
   renderSystemBar();
   onDesignSystemChange((ds) => { system = ds; renderSystemBar(); });
@@ -699,7 +803,7 @@ async function init() {
   windowId = (await browser.windows.getCurrent()).id;
   browser.runtime.connect({ name: `panel:${windowId}` }); // lets the background clean up when the panel closes
 
-  browser.runtime.onMessage.addListener((msg: Msg) => {
+  browser.runtime.onMessage.addListener((msg: Msg, _sender, sendResponse) => {
     // Chromium has no native toggle: the shortcut re-sends "open", so an already-open panel closes itself.
     if (msg.type === 'panel:toggle' && msg.windowId === windowId && performance.now() - openedAt > 500) {
       void startMode(null).finally(() => window.close());
@@ -707,6 +811,12 @@ async function init() {
       renderPick(msg.pick);
     } else if (msg.type === 'inspect:mode') {
       setMode(msg.mode); // changed from the page (I M T C keys or Esc)
+    } else if (msg.type === 'grid:changed') {
+      showGrid(msg.grid); // G or Esc on the page
+    } else if (msg.type === 'palette:list') {
+      sendResponse(palette.forPage()); // the on-page palette (⌘K while inspecting)
+    } else if (msg.type === 'palette:run') {
+      palette.run(msg.id);
     }
   });
 
@@ -714,11 +824,13 @@ async function init() {
   browser.tabs.onActivated.addListener((info) => {
     if (info.windowId !== windowId) return;
     setMode(null);
+    showGrid(null);
     if (scanned) void scan();
   });
   browser.tabs.onUpdated.addListener((_id, change, tab) => {
     if (change.status !== 'complete' || !tab.active || tab.windowId !== windowId) return;
     setMode(null);
+    showGrid(null);
     if (scanned) void scan();
   });
 
@@ -727,6 +839,8 @@ async function init() {
   rescanBtn.addEventListener('click', () => void scan());
 
   document.addEventListener('keydown', (e) => {
+    if (isPaletteKey(e)) { e.preventDefault(); palette.toggle(); return; }
+    if (palette.isOpen) return;
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     if ((e.target as HTMLElement).closest('input, select, textarea')) return; // typing a token name or pasting tokens
     if (e.shiftKey) {
@@ -742,7 +856,9 @@ async function init() {
     else if (k === 'e') { showTab('tokens'); void extract(); }
     else if (k === 'r' && !$('#tab-stack').hidden) void scan();
     else if (k === 'f') cycleColorFormat();
+    else if (k === 'g') void cycleGrid();
     else if (e.key === 'Escape' && mode) void startMode(null);
+    else if (e.key === 'Escape' && grid) void setGrid(null);
   });
 
   showTab('inspect');

@@ -45,3 +45,15 @@ export async function saveDismissed(host: string, keys: Set<string>): Promise<vo
   if (keys.size) all[host] = [...keys]; else delete all[host];
   await browser.storage.local.set({ [DISMISSED_KEY]: all });
 }
+
+const GRID_KEY = 'gridPrefs';
+
+/** Column count & gutter for the grid overlay (the grid itself is per page & never saved). */
+export async function loadGridPrefs(): Promise<{ columns: number; gutter: number } | null> {
+  const v = await browser.storage.local.get(GRID_KEY);
+  return (v[GRID_KEY] as { columns: number; gutter: number } | undefined) ?? null;
+}
+
+export async function saveGridPrefs(p: { columns: number; gutter: number }): Promise<void> {
+  await browser.storage.local.set({ [GRID_KEY]: p });
+}

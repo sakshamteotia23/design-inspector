@@ -6,6 +6,7 @@ import type { ColorInfo } from '@/core/contrast';
 import type { RawStyles } from '@/core/tokens';
 import type { LayoutInfo } from '@/core/layout';
 import type { HighlightQuery } from '@/core/audit';
+import type { GridSpec } from '@/core/grid';
 
 export type InspectMode = 'box' | 'measure' | 'type' | 'color' | 'layout';
 
@@ -51,6 +52,13 @@ export type Msg =
   | { type: 'content:styles' }
   // Audit: highlight matching elements on the page (null clears).
   | { type: 'audit:highlight'; windowId: number; query: HighlightQuery | null }
-  | { type: 'content:highlight'; query: HighlightQuery | null };
+  | { type: 'content:highlight'; query: HighlightQuery | null }
+  // Grid overlay: panel -> background -> content; content -> panel when G or Esc changes it on the page.
+  | { type: 'grid:set'; windowId: number; grid: GridSpec | null }
+  | { type: 'content:grid'; grid: GridSpec | null }
+  | { type: 'grid:changed'; grid: GridSpec | null }
+  // Command palette on the page: asks the panel for its commands (answer: Command[]) & to run one.
+  | { type: 'palette:list' }
+  | { type: 'palette:run'; id: string };
 
 export type StylesResult = { ok: true; raw: RawStyles } | { ok: false; error: string };
