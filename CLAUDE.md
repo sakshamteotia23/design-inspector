@@ -7,7 +7,7 @@ Read `PLAN.md` before starting work. Update its checkboxes & "Status" when a tas
 ## Locked decisions
 - **Cost:** minimal. No backend, no accounts, no paid services.
 - **Browsers:** Chromium (Chrome, Brave, Edge, Arc) + Firefox/LibreWolf from one codebase. Safari is out of scope until v3.
-- **Release:** internal (load unpacked) first; public store release later if it works well. Keep it store-ready: no data collection, minimal permissions.
+- **Release:** public via GitHub Releases & Mozilla Add-ons (Firefox add-on ID is permanent: never change it). Keep it store-ready: no data collection, minimal permissions.
 - **Tokens:** extracted from the live page, not loaded from a file.
 - **Stack detection:** designer-relevant only (site builders, UI libraries, styling, icons, fonts, motion). No backend/analytics/hosting in v1.
 - **v2:** Figma variables plugin, full-stack detection. **v3:** stores, Safari.
