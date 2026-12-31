@@ -854,7 +854,9 @@ async function init() {
   windowId = (await browser.windows.getCurrent()).id;
   browser.runtime.connect({ name: `panel:${windowId}` }); // lets the background clean up when the panel closes
 
-  browser.runtime.onMessage.addListener((msg: Msg, _sender, sendResponse) => {
+  browser.runtime.onMessage.addListener((msg: Msg, sender, sendResponse) => {
+    // Page messages reach every open panel: with panels open in several windows, only this window's panel acts.
+    if (sender.tab?.windowId !== undefined && windowId !== undefined && sender.tab.windowId !== windowId) return;
     // Chromium has no native toggle: the shortcut re-sends "open", so an already-open panel closes itself.
     if (msg.type === 'panel:toggle' && msg.windowId === windowId && performance.now() - openedAt > 500) {
       void startMode(null).finally(() => window.close());

@@ -1,6 +1,6 @@
 # Plan
 
-**Status:** v1.0.0 released (Phases 0–9). Tested headless & on 8 live sites in Chromium on a Mac; Firefox build lints clean (see Phase 5 notes). Team rollout, Mozilla signing & the 2-week feedback round are left to the owner.
+**Status:** v1.0.0 released (Phases 0–9). Tested headless & on 8 live sites in Chromium on a Mac; Firefox build & `web-ext lint` pass (0 errors); a run in a real Firefox is still to do. Team rollout, Mozilla signing & the 2-week feedback round are left to the owner.
 
 ## Done
 - [x] Product brief & locked decisions (see CLAUDE.md)
