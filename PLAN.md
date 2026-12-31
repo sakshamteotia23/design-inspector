@@ -108,4 +108,4 @@
 
 ## Open decisions
 - Extension name
-- Licence for public release
+- ~~Licence for public release~~ MIT (decided 2026-12-31)
