@@ -48,6 +48,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           shopt -s nullglob
-          gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --generate-notes \
+          # A re-run (e.g. after adding the AMO secrets) adds its files to the existing release.
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --generate-notes --verify-tag
+          gh release upload "$GITHUB_REF_NAME" --clobber \
             .output/*-chrome.zip .output/*-firefox.zip .output/*-sources.zip \
             .output/design-inspector-figma-plugin.zip .output/*.xpi
