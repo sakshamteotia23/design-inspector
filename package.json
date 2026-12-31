@@ -2,7 +2,8 @@
   "name": "design-inspector",
   "description": "Keyboard-first design inspector: spacing, type, colour, tokens & stack detection.",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.0.1",
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "dev": "wxt",

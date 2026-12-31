@@ -48,6 +48,8 @@
 - [x] UI polish: token-based panel styles (type, spacing, colour, light/dark), bundled Inter & JetBrains Mono, restyled overlay tooltip
 - [x] Distribution: icon, v0.1.0 → v1.0.0, INSTALL.md, tag-triggered release workflow (zips + optional unlisted-signed Firefox .xpi)
 - [x] Feedback channel: panel Feedback link + issue forms (feedback, bug) that ask the success-metric questions
+- [x] Public release prep: permanent add-on ID, privacy policy, reviewer build notes, licence, release workflow with signed Firefox .xpi
+- [ ] Public release: make the repo public, submit to Mozilla Add-ons, tag v1.0.1 (owner)
 - [ ] Distribute to the team; collect feedback for 2 weeks
 - [ ] Success metrics: replaces ≥3 extensions; any value in ≤2 keystrokes
 
@@ -106,4 +108,4 @@
 
 ## Open decisions
 - Extension name
-- Licence for public release
+- ~~Licence for public release~~ MIT (decided 2026-12-31)

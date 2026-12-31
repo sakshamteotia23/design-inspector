@@ -1,5 +1,5 @@
-# Push a tag like v0.1.0 to build both browsers & attach the zips to a GitHub Release.
-# Firefox signing (unlisted, for permanent installs) runs only if AMO_JWT_ISSUER & AMO_JWT_SECRET secrets exist.
+# Push a tag like v1.0.1 to build both browsers & attach the files to a GitHub Release.
+# The Firefox .xpi is signed (unlisted channel) only if the AMO_JWT_ISSUER & AMO_JWT_SECRET secrets exist.
 name: Release
 on:
   push:
@@ -16,8 +16,12 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24 # same major as Mozilla's reviewer environment
           cache: npm
+      - name: Check the tag matches package.json
+        run: |
+          want="v$(node -p "require('./package.json').version")"
+          [ "$GITHUB_REF_NAME" = "$want" ] || { echo "::error::Tag $GITHUB_REF_NAME does not match package.json ($want)"; exit 1; }
       - run: npm ci
       - run: npx tsc --noEmit
       - run: npm run zip && npm run zip:firefox
@@ -25,14 +29,25 @@ jobs:
         run: cd figma-plugin && zip -q "../.output/design-inspector-figma-plugin.zip" manifest.json code.js ui.html README.md
       - name: Sign Firefox build (unlisted)
         if: env.AMO_JWT_ISSUER != '' && env.AMO_JWT_SECRET != ''
+        # The plain version stays free for the public Mozilla listing; a re-run gets a new number, as versions can't be reused.
+        env:
+          BUILD_REV: ${{ github.run_attempt }}
         run: |
-          npx --yes web-ext sign --channel=unlisted \
+          npm run build:firefox
+          npx --yes web-ext@10.10.0 sign --channel=unlisted \
             --source-dir=.output/firefox-mv3 --artifacts-dir=.output/signed \
+            --upload-source-code="$(ls .output/*-sources.zip)" \
+            --approval-timeout=900000 \
             --api-key="$AMO_JWT_ISSUER" --api-secret="$AMO_JWT_SECRET"
+          mv .output/signed/*.xpi ".output/design-inspector-${GITHUB_REF_NAME#v}-firefox-signed.xpi"
+      - name: Warn when unsigned
+        if: env.AMO_JWT_ISSUER == '' || env.AMO_JWT_SECRET == ''
+        run: echo "::warning::No AMO secrets, so this release has no signed Firefox .xpi. Regular Firefox can't install the zip permanently."
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           shopt -s nullglob
           gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --generate-notes \
-            .output/*-chrome.zip .output/*-firefox.zip .output/design-inspector-figma-plugin.zip .output/signed/*.xpi
+            .output/*-chrome.zip .output/*-firefox.zip .output/*-sources.zip \
+            .output/design-inspector-figma-plugin.zip .output/*.xpi
